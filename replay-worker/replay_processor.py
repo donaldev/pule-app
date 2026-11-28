@@ -78,7 +78,7 @@ def select_clips(times: np.ndarray, scores: np.ndarray, duration: float, raw_sho
     return clips
 
 
-def detect_clips(video: Path, corners_file: Path, timing=None) -> tuple[list[tuple[float, float]], float]:
+def detect_clips(video: Path, corners_file: Path, timing=None, *, frame_range=None) -> tuple[list[tuple[float, float]], float]:
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         raise RuntimeError(f'Cannot open video: {video}')
@@ -87,7 +87,8 @@ def detect_clips(video: Path, corners_file: Path, timing=None) -> tuple[list[tup
         frame_count = cap.get(cv2.CAP_PROP_FRAME_COUNT)
         if fps <= 0 or frame_count <= 0:
             raise ValueError('Invalid video FPS or frame count')
-        duration = frame_count / fps
+        first, stop = frame_range or (0, None)
+        duration = (stop - first if stop is not None else frame_count) / fps
         width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         corners = np.load(corners_file, allow_pickle=False).astype(np.float32)
@@ -105,7 +106,11 @@ def detect_clips(video: Path, corners_file: Path, timing=None) -> tuple[list[tup
         previous = None
         frame_index = 0
         frame_step = max(1, round(fps / SAMPLE_FPS))
-        while True:
+        # Backfill starts a separate detector window for each verified edit.
+        for _ in range(first):
+            if not cap.grab():
+                raise ValueError('Published replay ended before the requested segment')
+        while stop is None or frame_index < stop - first:
             ok, frame = cap.read()
             if not ok:
                 break

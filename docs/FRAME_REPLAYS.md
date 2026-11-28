@@ -485,3 +485,38 @@ Start with those available bounds. If user review shows isolated shots need
 more context, measure the storage cost of adding short, bounded handles to
 the merged segments in the single replay. This would require a separate
 decision about replay padding. Keep current padding and retention for Phase 1.
+
+
+### My Shots and historical replay indexing
+
+My Shots reads the caller’s existing favourite records and uses the published
+replay’s current access rules. The collection uses effective edited shot
+bounds. Immersive zoom changes the player presentation only. Individual
+downloads still use the complete frame inside those saved bounds.
+
+The manually dispatched **Historical replay shot backfill** workflow defaults
+to a dry run. Submit at most five audited entries, each providing
+`frame_id`, the SHA-256 of the exact published MP4, and `starts_ms` for
+the first visible video sample of every independently rendered segment.
+An empty manifest inventories missing indexes. Start with a dry run and
+use the apply input only after checking the output. Re-run the same manifest
+to resume. Existing indexes, replaced objects, missing calibration, invalid
+timestamps and replays without verified cut points are skipped or reported.
+
+The historical publisher did not persist a cut manifest. Ordinary keyframes
+cannot distinguish a continuous GOP boundary from a splice. Use retained
+render artifacts or independently verified edit boundaries for the manifest.
+The workflow verifies the supplied hash, presentation timestamps and keyframe
+alignment, and runs the existing detector separately inside each audited
+segment. The first sample can have a nonzero timestamp. Do not infer an
+original recording timeline from the cut replay. New historical rows are
+marked `timeline_basis=replay`, and extensions stay inside the audited
+segment. Classification runs on the compressed replay, so its accuracy may
+differ from source-based detection. No uploads, recording requests, replay
+publication or cleanup operations are used.
+
+Local validation used an existing private test fixture with three known
+segments at 21, 5717 and 15860 ms. It produced four candidates, including
+three high-confidence candidates. No shot crossed a verified splice and the
+MP4 remained byte-identical. Production backfill requires a separate
+operator decision and has not been run.

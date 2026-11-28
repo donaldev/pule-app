@@ -36,6 +36,7 @@ export interface ReplayShot {
   edit_needs_review: boolean
 }
 export type ReplayShotAction = 'accept' | 'reject' | 'restore' | 'edit' | 'reset_bounds'
+export type MyShot = ReplayShot & ReplayMatch & { frame_id: UUID; frame_number: number; opponent: string | null }
 export interface ReplayMatch {
   venue_name: string
   occurred_on: string | null
@@ -94,6 +95,7 @@ export interface Database {
         Args: { p_frame: UUID; p_path: string; p_candidate: string; p_revision: number; p_action: ReplayShotAction; p_start_ms?: number; p_end_ms?: number }
         Returns: number
       }
+      get_my_shots: { Args: Record<never, never>; Returns: MyShot[] }
       get_my_replays: { Args: Record<never, never>; Returns: MyReplay[] }
       get_session_frame_recordings: { Args: {p_session:UUID};Returns:FrameRecordingState[] }
       get_my_frame_recording: { Args: {p_frame:UUID};Returns:ReplayUploadStatus | null }

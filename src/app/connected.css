@@ -1430,3 +1430,23 @@
 @media (min-width:760px), (orientation:landscape) and (min-width:570px) {
   .replay-screen .replay-player-shots[data-finished="true"] { grid-template-columns:minmax(0,2fr) minmax(265px,1fr); }
 }
+
+.replay-gesture { touch-action:none; }
+.replay-stage[data-immersive="true"] { overflow:hidden; }
+.replay-stage[data-immersive="true"] .replay-fullscreen-button {
+  width:44px; padding:0; display:grid; place-items:center;
+  background:rgb(12 23 17 / .78); border-color:rgb(255 247 231 / .28);
+}
+.replay-stage[data-immersive="true"] .replay-reset-zoom { width:auto; padding-inline:12px; right:calc(max(12px,env(safe-area-inset-right)) + 52px); }
+.replay-overlay-content { background:linear-gradient(to bottom,rgb(12 24 18 / .72),rgb(10 19 14 / .94)); }
+.immersive-transport { display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:center; }
+.immersive-transport button {
+  width:46px; height:46px; display:grid; place-items:center; color:#fff7e7;
+  border:1px solid rgb(255 247 231 / .24); border-radius:50%; background:rgb(12 24 18 / .62);
+}
+.immersive-transport button:disabled { opacity:.36; }
+.immersive-transport .immersive-play { color:#131d15; background:var(--brass); border-color:var(--brass); }
+.immersive-position { flex-basis:100%; text-align:center; color:#fff7e7; font-size:.83rem; font-variant-numeric:tabular-nums; }
+.my-shot-context { display:block; padding:0 10px 10px; color:var(--muted); font-size:.8rem; }
+.my-shots .shot-collection { margin:0; }
+.shot-tile-image img { object-fit:cover; }

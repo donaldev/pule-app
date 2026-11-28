@@ -62,7 +62,7 @@ export async function openShotThumbnails(url: string, signal: AbortSignal) {
   try {
     const track = await input.getPrimaryVideoTrack()
     if (!track || !await track.canDecode()) throw Error('Thumbnail decoding unavailable')
-    const sink = new CanvasSink(track, { width: 192, height: 108, fit: 'contain', poolSize: 1 })
+    const sink = new CanvasSink(track, { width: 192, height: 108, fit: 'cover', poolSize: 1 })
     return {
       async get(ms: number) {
         const frame = await sink.getCanvas(ms / 1000)

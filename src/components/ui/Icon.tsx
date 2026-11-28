@@ -10,6 +10,10 @@ export type IconName =
   | 'back'
   | 'play'
   | 'pause'
+  | 'fullscreen'
+  | 'exitFullscreen'
+  | 'previous'
+  | 'next'
   | 'plus'
   | 'undo'
   | 'chart'
@@ -35,6 +39,10 @@ const paths: Record<IconName, string> = {
   back: 'M19 12H5m6-6-6 6 6 6',
   play: 'm9 5 11 7-11 7V5Z',
   pause: 'M8 5v14M16 5v14',
+  fullscreen: 'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5',
+  exitFullscreen: 'M4 9h5V4m11 5h-5V4M4 15h5v5m11-5h-5v5',
+  previous: 'M6 5v14m13-14L9 12l10 7V5Z',
+  next: 'M18 5v14M5 5l10 7-10 7V5Z',
   plus: 'M12 5v14M5 12h14',
   undo: 'M8 4 3 9l5 5M3 9h10a7 7 0 0 1 0 14',
   chart: 'M4 19V5m0 14h17M8 14l4-5 4 2 5-7',

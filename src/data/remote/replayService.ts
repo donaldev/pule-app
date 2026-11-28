@@ -1,5 +1,5 @@
 import { actorAuthorization, getSupabase } from './supabase'
-import type { FrameReplay, MyReplay, ReplayMatch, ReplayShot, ReplayShotAction } from './database.types'
+import type { FrameReplay, MyReplay, MyShot, ReplayMatch, ReplayShot, ReplayShotAction } from './database.types'
 
 export async function listFrameReplays(userId: string, sessionId: string): Promise<FrameReplay[]> {
   const authorization = await actorAuthorization(userId)
@@ -126,5 +126,15 @@ export async function setReplayShotFavourite(userId: string, frameId: string, sh
   }).setHeader('Authorization', authorization).retry(false).abortSignal(AbortSignal.timeout(20_000))
   await actorAuthorization(userId)
   if (error || data !== favourite) throw Error('Could not update the favourite. Refresh shots and try again.')
+  return data
+}
+
+export async function listMyShots(userId: string, signal: AbortSignal): Promise<MyShot[]> {
+  const authorization = await actorAuthorization(userId)
+  const { data, error } = await getSupabase().rpc('get_my_shots')
+    .setHeader('Authorization', authorization).retry(false)
+    .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(20_000)]))
+  await actorAuthorization(userId)
+  if (error || !Array.isArray(data)) throw Error('My Shots could not be loaded.')
   return data
 }

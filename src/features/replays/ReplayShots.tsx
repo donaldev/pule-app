@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReplayShot, ReplayShotAction } from '../../data/remote/database.types'
 import { getReplayShotWorkspace, reviewReplayShot, setReplayShotFavourite } from '../../data/remote/replayService'
 import { Icon } from '../../components/ui/Icon'
+import { ImmersiveTransport } from './ImmersiveTransport'
+import { downloadSavedShot } from './shotDownload'
 import { ShotEditor } from './ShotEditor'
 import { ShotCollection } from './ShotCollection'
 import { replayBounds, shotTime, type ShotBounds } from './shotTimeline'
@@ -19,6 +21,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   overlay: HTMLDivElement | null; onReviewing: (reviewing: boolean) => void
   swipe: RefObject<((direction: number) => void) | null>
 }) {
+  const markerList = useId()
   const [shots, setShots] = useState<ReplayShot[] | null>(null)
   const [rejectedCount, setRejectedCount] = useState(0)
   const [favouritesAvailable, setFavouritesAvailable] = useState(false)
@@ -175,19 +178,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     setExporting(true)
     setError('')
     try {
-      const workspace = await getReplayShotWorkspace(userId, frameId, path, controller.signal)
-      const saved = workspace.shots.find(row => row.candidate_key === shot.candidate_key && (row.confidence === 'high' || row.accepted))
-      if (!saved) throw Error('This shot is no longer available. Reload shots to continue.')
-      const media = await import('./shotMedia')
-      const clip = await media.extractShot(await sign(), boundsOf(saved), controller.signal)
-      const url = URL.createObjectURL(clip)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `Pule_Frame_${frameNumber}_Shot_${number}.mp4`
-      document.body.append(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 30_000)
+      await downloadSavedShot(userId, frameId, shot, `Pule_Frame_${frameNumber}_Shot_${number}.mp4`, controller.signal)
     } catch (reason) {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Could not save this shot.')
     } finally {
@@ -221,18 +212,12 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
           disabled={!playbackState.ready}
           onChange={event => transport.current?.seek(event.currentTarget.valueAsNumber, undefined, true)} />
       </label>}
-      <div className="shot-actions replay-immersive-transport">
-        <button type="button" className="button button-secondary" disabled={busy || index <= 0}
-          onClick={() => select(playlist[index - 1])}>Previous</button>
-        <button type="button" className="button" disabled={!playbackState.ready || !playlist.length}
-          onClick={() => immersiveBounds ? transport.current?.toggle(immersiveBounds) : select(playlist[0])}>
-          {playbackState.playing ? 'Pause' : 'Play'}
-        </button>
-        <button type="button" className="button button-secondary" disabled={busy || index >= playlist.length - 1}
-          onClick={() => select(playlist[index + 1])}>Next</button>
-        <button type="button" className="button button-secondary" disabled={!playbackState.ready || !current}
-          onClick={() => select(current)}>Replay shot</button>
-      </div>
+      <ImmersiveTransport position={`Shot ${current ? number : 1} of ${playlist.length}`} playing={playbackState.playing}
+        ready={playbackState.ready && !!playlist.length}
+        previous={index > 0 && !busy ? () => select(playlist[index - 1]) : undefined}
+        next={index < playlist.length - 1 && !busy ? () => select(playlist[index + 1]) : undefined}
+        toggle={() => immersiveBounds ? transport.current?.toggle(immersiveBounds) : select(playlist[0])}
+        replay={() => select(current ?? playlist[0])} />
       {actions}
       {error && <p role="alert">{error}</p>}
     </div>, overlay)
@@ -289,9 +274,10 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       </> : <>
         {!!ready.length && <div className="shot-replay-timeline">
           <label className="shot-range"><span>Replay timeline <strong>{shotTime(position)}</strong></span>
-            <input type="range" min={0} max={replayEnd} value={Math.min(position, replayEnd)}
+            <input type="range" list={markerList} min={0} max={replayEnd} value={Math.min(position, replayEnd)}
               aria-valuetext={shotTime(position)} onChange={event => transport.current?.seek(event.currentTarget.valueAsNumber, undefined, true)} />
           </label>
+          <datalist id={markerList}>{ready.map(shot => <option key={shot.candidate_key} value={boundsOf(shot).start} />)}</datalist>
           <button type="button" className="shot-markers" aria-label="Jump to a shot marker. Use previous and next to choose a shot."
             title="Jump to nearest shot" onClick={event => {
               if (!event.detail) { select(ready[(index + 1) % ready.length]); return }

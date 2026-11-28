@@ -12,9 +12,10 @@ const useState=initial=>{const h=globalThis.archive,i=h.cursor++;if(!(i in h.sta
 const useId=()=> 'replay-list';
 const useCallback=(fn,deps)=>{const i=globalThis.archive.cursor++;const prior=archive.states[i];if(prior&&deps.every((v,j)=>v===prior.deps[j]))return prior.fn;archive.states[i]={fn,deps};return fn;};
 const useRef=initial=>{const h=globalThis.archive,i=h.cursor++;return h.states[i]??(h.states[i]={current:initial})};
-const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;if(!h.viewerDeps||deps.some((v,i)=>v!==h.viewerDeps[i])){h.viewerCleanup?.();h.viewerDeps=deps;h.viewerCleanup=fn()}};
+const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;const i=h.effectCursor++;h.viewerEffects??=[];const prior=h.viewerEffects[i];if(!prior||deps.some((v,j)=>v!==prior.deps[j])){prior?.cleanup?.();h.viewerEffects[i]={deps,cleanup:fn()}}};
 const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
+const useReplayZoom=()=>({transform:{scale:1,x:0,y:0}});
 const useImmersiveReplay=()=>({immersive:false, controls:true});
 const createReplayPlayback=(_video,sign,_lifetime,update)=>{
  const retry=()=>sign().then(()=>update({ready:true}),()=>update({error:'Check your connection and access'}));
@@ -40,12 +41,13 @@ function setup(rows, count=1, authorized=true, includeArchive=false) {
   const tree=FrameReplays({userId:'account',sessionId:'session',match:{venue_name:'Soho',occurred_on:'2026-10-25'},archiveFrames:includeArchive?frames:undefined,upload:{playerId:authorized?'player':'viewer',detailEligible:true},describeFrame:()=> 'Donal won · 1:14',children:(action,total)=>({type:'history',props:{total},children:frames.map(f=>({type:'frame',props:{id:f.id},children:[action(f),action(f,'details')]}))})})
   const viewer=nodes(tree).find(n=>n.type===ReplayViewer)
   if(!viewer){
-   archive.viewerCleanup?.()
-   archive.viewerCleanup=archive.viewerDeps=undefined
+   archive.viewerEffects?.forEach(effect=>effect.cleanup?.())
+   archive.viewerEffects=undefined
    archive.states.length=8
    return tree
   }
   archive.inViewer=true
+  archive.effectCursor=0
   const rendered=ReplayViewer(viewer.props)
   archive.inViewer=false
   return [tree,rendered]

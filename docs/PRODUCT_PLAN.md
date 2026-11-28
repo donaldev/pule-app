@@ -417,8 +417,16 @@ and shows the retained footage available for trimming and extension.
 Store favourites per account on the existing shot identity. Export individual
 clips from the saved edited replay bounds on demand. Reuse encoded packets
 when the edges align, and encode the trimmed range on compatible devices
-otherwise. Keep the published replay as the only stored video. My Shots,
-personal collections, player showcases and highlights remain future work.
+otherwise. Keep the published replay as the only stored video. My Shots brings each account’s
+favourites together across visible matches, with thumbnails, match context,
+continuous shot navigation and downloads from the saved edited boundaries.
+Personal collections, player showcases and highlights remain future work.
+The shared immersive viewer supports visual pinch zoom and pan. Exports keep
+the replay’s original framing.
+
+Older published replays can be indexed in place when calibration and the
+original render’s edit points can be verified. These indexes use replay-time
+coordinates. The original recording timeline is unavailable after cleanup.
 
 The repeat review measured 90.0% precision and 75.0% recall. On a different
 frame, precision was 84.6% and recall was 78.6%, with 17 of 19 false positives

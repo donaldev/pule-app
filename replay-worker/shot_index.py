@@ -302,8 +302,8 @@ def packet_timing(path, *, bound_to_container=False):
     return times, end
 
 
-def classify(source, crop, polygon, radius, inside, onset, end):
-    frames, times = decode_native(source, crop, max(0, onset - 0.95), end + 0.65)
+def classify(source, crop, polygon, radius, inside, onset, end, *, segment=(0, float("inf"))):
+    frames, times = decode_native(source, crop, max(segment[0], onset - 0.95), min(segment[1], end + 0.65))
     initial = min(bisect_left(times, onset - 0.25), len(times) - 1)
     stack = frames[bisect_left(times, times[initial] - 0.55) : initial + 1]
     _, ranked = propose(stack, radius, inside)

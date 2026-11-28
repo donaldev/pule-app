@@ -104,6 +104,8 @@ begin
  path:=rows->0->>'storage_path';
  perform test.ok(app.set_frame_replay_shot_favourite(f,path,'30:60',true),'visible ready shot can be favourited');
  perform test.ok(app.get_frame_replay_shot_workspace(f)#>>'{shots,0,favourite}'='true','caller favourite is returned');
+ perform test.ok(app.get_my_shots()#>>'{0,opponent}' is not null
+  and app.get_my_shots()#>>'{0,venue_name}' is not null,'My Shots includes visible favourite and match context');
  perform test.denied(format('select app.set_frame_replay_shot_favourite(%L,%L,%L,true)',f,path,'75:90'),
   '42501','unreviewed possible shot cannot be favourited');
  perform test.ok(jsonb_array_length(rows)=2 and rows->1->>'confidence'='possible','overlapping candidates include possible shots');
@@ -149,7 +151,28 @@ end $$;
 set local request.jwt.claim.sub='20000000-0000-0000-0000-000000000002';
 select test.ok(app.get_frame_replay_shot_workspace(frame_id)#>>'{shots,0,favourite}'='false',
  'another authorised participant does not inherit the favourite') from test.upload_cases where n=1;
+select test.ok(app.get_my_shots()='[]','My Shots is isolated to the signed-in account');
 reset role;
+commit;
+-- Emulate a historical render with an empty index without altering the replay.
+begin;
+create temp table full_source_index as select * from private.frame_replay_shots;
+do $$
+declare f uuid; path text; payload jsonb;
+begin
+ select frame_id into f from test.upload_cases where n=1;
+ select storage_path into path from app.frame_replays where frame_id=f;
+ select test.shot_payload.payload into payload from test.shot_payload;
+ perform test.ok(not app.install_replay_shot_backfill(f,path,repeat('a',64),payload),'backfill skips existing metadata');
+ delete from private.frame_replay_shots where frame_id=f;
+ perform test.ok(not app.install_replay_shot_backfill(f,'stale.mp4',repeat('a',64),payload),'backfill rejects a replaced object');
+ perform test.ok(app.install_replay_shot_backfill(f,path,repeat('a',64),payload),'backfill installs against the same published object');
+ perform test.ok((select bool_and(timeline_basis='replay' and source_start_ms=replay_start_ms)
+  from private.frame_replay_shots where frame_id=f),'historical metadata identifies published replay time as its basis');
+ perform test.ok(not app.install_replay_shot_backfill(f,path,repeat('a',64),payload),'rerun cannot duplicate backfill');
+end $$;
+delete from private.frame_replay_shots;
+insert into private.frame_replay_shots select * from full_source_index;
 commit;
 select test.ok((select r.storage_path=l.answer->>'destination_key' from app.frame_replays r join test.upload_cases c on c.frame_id=r.frame_id join test.processing_leases l on l.n=1 where c.n=1),'only generated output registered');
 select test.ok(exists(select 1 from private.frame_replay_cleanup where bucket_id='frame-recordings'),'successful publication atomically schedules source cleanup');
