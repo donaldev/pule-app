@@ -168,6 +168,22 @@ begin
   '40001','reset advances touched candidate revisions');
 end $$;
 rollback;
+-- The Golden Breaks collection identifies only the recorded winner's single watchable shot.
+begin;
+update app.frames f set special_event='golden_break', breaker_id=f.winner_id, potted_on_break=true
+from test.upload_cases c where c.n=1 and c.frame_id=f.id;
+set local role authenticated;
+do $$
+declare f uuid; path text:=current_setting('test.replay_calibration_path');
+begin
+ select frame_id into f from test.upload_cases where n=1;
+ perform test.ok(app.get_my_golden_breaks()='[]','possible-only candidates are omitted');
+ perform app.review_frame_replay_shot(f,path,'30:60',4,'restore');
+ perform test.ok(app.get_my_golden_breaks()->0->>'candidate_key'='30:60','single watchable golden break appears');
+ perform app.review_frame_replay_shot(f,path,'75:90',2,'accept');
+ perform test.ok(app.get_my_golden_breaks()='[]','ambiguous golden breaks are omitted');
+end $$;
+rollback;
 -- Simulate replacing a rendered index with the same candidate identities.
 begin;
 create temp table rerendered_candidates as select * from private.frame_replay_shots;

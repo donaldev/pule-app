@@ -47,7 +47,7 @@ export function ReplayControls({ min = 0, max, position, positionLabel, shotDura
   </div>
 }
 
-export function ReplayOptions({ children }: { children: ReactNode }) {
+export function ReplayOptions({ children, label = 'Playback options' }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   return <div className="replay-options"
@@ -60,7 +60,7 @@ export function ReplayOptions({ children }: { children: ReactNode }) {
         trigger.current?.focus()
       }
     }}>
-    <button ref={trigger} type="button" className="replay-media-icon" aria-label="Playback options"
+    <button ref={trigger} type="button" className="replay-media-icon" aria-label={label}
       aria-expanded={open} onClick={() => setOpen(value => !value)}><Icon name="more" /></button>
     {open && <div className="replay-options-panel">{children}</div>}
   </div>

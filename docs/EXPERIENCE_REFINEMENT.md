@@ -285,10 +285,14 @@ The Soho production audit was read-only. Both candidates remain rejected.
 - [x] Compact the review controls, place Play/Pause on the video and replace the progress bar with muted brass.
 - [x] Simplify Account separators while retaining control and keyboard focus boundaries.
 - [x] Use the Pule wordmark and a reusable reduced-motion-aware cue animation for launch and appropriate loading states.
-- [ ] Physically verify golden-break restoration for Soho, 25 October 2026, Frame 10.
+- [x] Physically verify golden-break restoration for Soho, 25 October 2026, Frame 10.
 - [ ] Confirm final visual acceptance on physical Android.
 - [ ] Verify longer shot buffers in new real-world recordings.
 - [ ] Adaptively extend shots once reliable continued ball-motion detection is available.
+
+- [x] Use one Edit Shots entry with All, Kept and Rejected filters and confirmed reset in the review menu.
+- [x] Add Golden Breaks to My Shots for linked-player golden-break wins with exactly one playable candidate.
+- [x] Centre candidate status between Previous and Next, with equal primary controls and compact secondary actions.
 
 The Android individual MP4 sharing verification remains complete.
 [Stats & App Experience](STATS_EXPERIENCE.md) is the next planned milestone.

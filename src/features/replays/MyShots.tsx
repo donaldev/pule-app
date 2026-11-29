@@ -39,6 +39,7 @@ function FavouriteThumbnail({ userId, shot }: { userId: string; shot: MyShot }) 
 }
 
 export function MyShots({ userId }: { userId: string }) {
+  const [collection, setCollection] = useState<'favourites' | 'golden'>('favourites')
   const [shots, setShots] = useState<MyShot[]>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -56,12 +57,12 @@ export function MyShots({ userId }: { userId: string }) {
   }, [playing, selected])
   useEffect(() => {
     const controller = new AbortController()
-    listMyShots(userId, controller.signal).then(rows => {
+    listMyShots(userId, controller.signal, collection).then(rows => {
       if (!controller.signal.aborted) setShots(rows.toSorted((a, b) =>
         (b.occurred_on ?? '').localeCompare(a.occurred_on ?? '')))
     }).catch(() => { if (!controller.signal.aborted) setError(true) })
     return () => controller.abort()
-  }, [userId, attempt])
+  }, [userId, attempt, collection])
 
   const index = shots?.findIndex(shot => keyOf(shot) === playing) ?? -1
   const current = shots?.[index]
@@ -74,14 +75,24 @@ export function MyShots({ userId }: { userId: string }) {
     <Back to="/account">Account</Back>
     <header className="my-shots-heading">
       <h1>My Shots</h1>
-      {shots && <p aria-live="polite">{shots.length} saved {shots.length === 1 ? 'shot' : 'shots'}</p>}
+      {shots && <p aria-live="polite">{shots.length} {collection === 'golden' ? (shots.length === 1 ? 'golden break' : 'golden breaks') : (shots.length === 1 ? 'saved shot' : 'saved shots')}</p>}
     </header>
-    {!shots && !error && <PuleLoading label="Loading favourite shots" />}
+    <div className="replay-view-switch" role="group" aria-label="Shot collections">
+      {(['favourites', 'golden'] as const).map(value => <button type="button" key={value}
+        aria-pressed={collection === value} onClick={() => {
+          if (value === collection) return
+          setShots(undefined)
+          setError(false)
+          play(undefined)
+          setCollection(value)
+        }}>{value === 'golden' ? 'Golden Breaks' : 'Favourites'}</button>)}
+    </div>
+    {!shots && !error && <PuleLoading label="Loading shots" />}
     {error && <div role="alert"><p>My Shots could not be loaded.</p>
       <button type="button" className="button button-secondary"
         onClick={() => { setError(false); setAttempt(n => n + 1) }}>Try again</button>
     </div>}
-    {shots?.length === 0 && <p className="my-replays-empty">Favourite a shot from any replay to save it here.</p>}
+    {shots?.length === 0 && <p className="my-replays-empty">{collection === 'golden' ? 'Golden-break wins with a single playable shot appear here.' : 'Favourite a shot from any replay to save it here.'}</p>}
     {!!shots?.length && <ul className="shot-collection" ref={gallery}>
       {shots.map(shot => <li key={keyOf(shot)}>
         <button type="button" aria-pressed={selected === keyOf(shot)} onClick={() => { openedShot.current = keyOf(shot); play(keyOf(shot)) }}>
@@ -96,7 +107,11 @@ export function MyShots({ userId }: { userId: string }) {
     </ul>}
     {current && shots && <ReplayViewer userId={userId} replay={current} onClose={() => setPlaying(undefined)}
       description={[`Frame ${current.frame_number}`, current.opponent && `vs ${current.opponent}`, current.venue_name, displayDate(current.occurred_on)].filter(Boolean).join(' · ')}
-      collection={{ shot: current, index, count: shots.length, navigate, removed: () => {
+      collection={{ shot: current, index, count: shots.length, navigate, favouriteChanged: favourite => {
+        if (collection === 'golden' || favourite) {
+          setShots(rows => rows?.map(shot => keyOf(shot) === keyOf(current) ? { ...shot, favourite } : shot))
+          return
+        }
         const rest = shots.filter(shot => keyOf(shot) !== keyOf(current))
         const next = rest[Math.min(index, rest.length - 1)]
         setShots(rest)

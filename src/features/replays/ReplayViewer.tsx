@@ -62,7 +62,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   initialView?: 'replay' | 'shots'
   onClose: () => void
   onDeleted?: () => void
-  collection?: { shot: MyShot; index: number; count: number; navigate: (direction: number) => void; removed: () => void }
+  collection?: { shot: MyShot; index: number; count: number; navigate: (direction: number) => void; favouriteChanged: (favourite: boolean) => void }
 }) {
   const [showShots, setShowShots] = useState(initialView === 'shots')
   const [playingShots, setPlayingShots] = useState(false)
@@ -187,20 +187,20 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   }, [slow, isReview, sign])
   useEffect(() => () => exportRequest.current?.abort(), [])
 
-  async function collectionAction(remove: boolean) {
+  async function collectionAction(changeFavourite: boolean) {
     if (!collection || collectionBusy) return
     const controller = new AbortController()
     exportRequest.current = controller
     setCollectionBusy(true)
-    setCollectionDownloading(!remove)
+    setCollectionDownloading(!changeFavourite)
     setCollectionError('')
     announce('')
     try {
       const { shot } = collection
-      if (remove) {
-        await setReplayShotFavourite(userId, shot.frame_id, shot, false)
+      if (changeFavourite) {
+        const value = await setReplayShotFavourite(userId, shot.frame_id, shot, !shot.favourite)
         replayHaptic()
-        collection.removed()
+        collection.favouriteChanged(value)
       } else {
         await downloadSavedShot(userId, shot.frame_id, shot,
           `Pule_Frame_${shot.frame_number}_Shot_${shot.shot_number}.mp4`, controller.signal)
@@ -234,7 +234,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
     toggle={() => transport.current?.toggle(collectionBounds, loop, advanceCollection)}
     replay={() => transport.current?.seek(collectionBounds.start, collectionBounds.end, false, loop ? collectionBounds.start : undefined, advanceCollection)}
     actions={<>
-      <button type="button" className="replay-media-icon replay-favourite" aria-pressed="true" aria-label="Remove favourite"
+      <button type="button" className="replay-media-icon replay-favourite" aria-pressed={!!collection.shot.favourite} aria-label={collection.shot.favourite ? "Remove favourite" : "Favourite shot"}
         disabled={collectionBusy} onClick={() => void collectionAction(true)}><Icon name="heart" /></button>
       <button type="button" className="replay-media-icon" aria-label="Download shot" aria-busy={collectionDownloading}
         disabled={collectionBusy} onClick={() => void collectionAction(false)}><Icon name="download" /></button>
@@ -243,7 +243,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
       }>Replay shot</button>{options}</ReplayOptions>
     </>}
     status={<>{(collectionBusy || downloadNotice) && <p className="replay-feedback" role="status">
-      {collectionDownloading ? 'Preparing download…' : collectionBusy ? 'Removing favourite…' : downloadNotice}</p>}{collectionError && <p role="alert">{collectionError}</p>}</>} />
+      {collectionDownloading ? 'Preparing download…' : collectionBusy ? 'Updating favourite…' : downloadNotice}</p>}{collectionError && <p role="alert">{collectionError}</p>}</>} />
 
   function openFullReplay() {
     if (gallery) rememberGallery()

@@ -156,9 +156,9 @@ export async function setReplayShotFavourite(userId: string, frameId: string, sh
   return data
 }
 
-export async function listMyShots(userId: string, signal: AbortSignal): Promise<MyShot[]> {
+export async function listMyShots(userId: string, signal: AbortSignal, collection: 'favourites' | 'golden' = 'favourites'): Promise<MyShot[]> {
   const authorization = await actorAuthorization(userId)
-  const { data, error } = await getSupabase().rpc('get_my_shots')
+  const { data, error } = await getSupabase().rpc(collection === 'golden' ? 'get_my_golden_breaks' : 'get_my_shots')
     .setHeader('Authorization', authorization).retry(false)
     .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(20_000)]))
   await actorAuthorization(userId)

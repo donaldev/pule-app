@@ -1725,3 +1725,16 @@
     height:clamp(150px,calc(100dvh - 310px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),74dvh);
   }
 }
+
+.review-filter-row, .review-filter-row > div:first-child { display:flex; align-items:center; gap:4px; }
+.review-filter-row { justify-content:space-between; }
+.review-filter-row > div:first-child > button { min-height:44px; padding:0 10px; border-radius:8px; color:var(--replay-sage); font-size:.8rem; }
+.modal.replay-screen .review-filter-row button[aria-pressed="true"] { background:var(--replay-felt); color:var(--replay-ivory); }
+.review-candidate-nav { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; text-align:center; gap:4px; }
+.replay-player[data-review="true"] .review-candidate-nav .shot-review-position { display:flex; flex-direction:column; justify-content:center; gap:1px; margin:0; }
+.review-secondary-actions { justify-content:center; }
+@media (orientation:portrait) {
+  .replay-screen .replay-player[data-review="true"]:not(:has(.shot-editor)) .replay-stage {
+    height:clamp(140px,calc(100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),74dvh);
+  }
+}
