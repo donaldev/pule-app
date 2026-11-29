@@ -6,6 +6,8 @@ import { RecordingUploadAction, RecordingUploadDialog } from '../replays/Recordi
 import { listFrameRecordings } from '../../data/remote/recordingService'
 import { listFrameReplays } from '../../data/remote/replayService'
 
+import { ReplayShotsButton } from '../replays/ReplayShotsButton'
+import { useReplayShotCounts } from '../replays/useReplayShotCounts'
 import { ReplayViewer } from '../replays/ReplayViewer'
 
 const replayPreviewLimit = 5
@@ -27,11 +29,13 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
   const [replays, setReplays] = useState<FrameReplay[]>([])
   const [availability, setAvailability] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
-  const [playback, setPlayback] = useState<{ frame: SavedFrame; replay: FrameReplay } | null>(null)
+  const [playback, setPlayback] = useState<{ frame: SavedFrame; replay: FrameReplay; view: 'replay' | 'shots' } | null>(null)
   const [showAllReplays, setShowAllReplays] = useState(false)
   const [managedUpload, setManagedUpload] = useState<{ frame: SavedFrame; status: ReplayUploadStatus } | null>(null)
   const [adding, setAdding] = useState(false)
   const [recordings, setRecordings] = useState<FrameRecordingState[]>([])
+  const [shotCountsRevision, setShotCountsRevision] = useState(0)
+  const shotCounts = useReplayShotCounts(userId, replays, shotCountsRevision)
   const uploadsEnabled = import.meta.env?.VITE_FRAME_RECORDING_UPLOADS === 'true'
   const replayListId = useId()
   const replayRows = (archiveFrames ?? []).flatMap(frame => {
@@ -52,9 +56,16 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
     const timer = adding ? undefined : window.setInterval(() => { void refresh() }, 15_000)
     return () => { alive = false; window.clearInterval(timer) }
   }, [userId, sessionId, attempt, adding])
-  function watch(frame: SavedFrame) {
+  const canReview = (frame: SavedFrame) =>
+    !!(upload?.detailEligible && frame.detail_eligible && frame.participants.some(p => p.player_id === upload.playerId))
+  function watch(frame: SavedFrame, view: 'replay' | 'shots' = 'replay') {
     const replay = replays.find(r => r.frame_id === frame.id && r.group_id === frame.group_id)
-    if (replay) setPlayback({ frame, replay })
+    if (replay) setPlayback({ frame, replay, view })
+  }
+  function shotsAction(frame: SavedFrame, replay: FrameReplay) {
+    const counts = shotCounts?.get(replay.storage_path)
+    return counts && <ReplayShotsButton counts={counts} canReview={canReview(frame)} frameNumber={frame.frame_number}
+      onClick={() => watch(frame, 'shots')} />
   }
   return <>
     {availability === 'loading' && <p role="status" className="annotation">Checking replays…</p>}
@@ -64,32 +75,40 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
         <h2>Match replays</h2>
         {availability === 'ready' && <p>{replayRows.length} total · {readyCount} ready</p>}
       </header>
-      <div className="match-replays-content">
-        {availability === 'ready' && !replayRows.length && <p className="annotation">No replays yet.</p>}
-        {availability === 'ready' && replayRows.length > 0 && <ul className="match-replay-list" id={replayListId}>
-          {replayRows.slice(0, showAllReplays ? undefined : replayPreviewLimit).map(({ frame, replay, recording }) => <li key={frame.id} className="match-replay-row">
-            <span className="match-replay-number" aria-hidden="true">{frame.frame_number}</span>
-            <div className="match-replay-info">
-              <h3>Frame {frame.frame_number}</h3>
-              {replay ? <p>{[describeFrame?.(frame), winTypes[frame.special_event ?? 'regular']].filter(Boolean).join(' · ')}</p>
-                : <p className="match-replay-status"><Icon name="clock" size={14} />
-                  <span>{recording?.state === 'cleanup' ? 'Removing recording…' : recording?.state === 'uploading' ? 'Upload pending' : 'Preparing replay'}</span>
-                </p>}
-            </div>
-            {replay ? <button type="button" className="button match-replay-watch" aria-label={`Watch replay for frame ${frame.frame_number}`} onClick={() => watch(frame)}>Watch</button>
-              : recording?.owned && recording.state === 'uploading' && <RecordingUploadAction userId={userId} frame={frame} refreshKey={`${recording.state}:${attempt}`} onManage={status => setManagedUpload({ frame, status })} onPublished={() => setAttempt(n => n + 1)} />}
-          </li>)}
-        </ul>}
-        {availability === 'ready' && replayRows.length > replayPreviewLimit && <button type="button" className="button button-secondary view-all-replays" aria-expanded={showAllReplays} aria-controls={replayListId} onClick={() => setShowAllReplays(value => !value)}>{showAllReplays ? 'Show fewer' : `View all (${replayRows.length})`}<Icon name={showAllReplays ? 'chevronUp' : 'chevronDown'} size={16} /></button>}
-        {availability === 'ready' && eligibleFrames.length > 0 && <button type="button" className="button frame-recording-action add-frame-recording" onClick={() => setAdding(true)}><Icon name="upload" />Add frame recording</button>}
-        {availability === 'ready' && eligibleFrames.length === 0 && <p className="annotation recording-availability" role="status">{!uploadsEnabled ? 'Recording uploads are disabled in this build.' : !upload?.playerId ? 'Your linked player identity is unavailable.' : !upload.detailEligible ? 'This match is not eligible for recordings.' : !archiveFrames.some(f => f.status === 'completed' && f.detail_eligible && f.participants.some(p => p.player_id === upload.playerId)) ? 'No eligible completed frames for this account.' : 'Every eligible frame already has a recording.'}</p>}
-      </div>
+      {availability === 'ready' && !replayRows.length && <p className="annotation">No replays yet.</p>}
+      {availability === 'ready' && replayRows.length > 0 && <ul className="match-replay-list" id={replayListId}>
+        {replayRows.slice(0, showAllReplays ? undefined : replayPreviewLimit).map(({ frame, replay, recording }) => <li key={frame.id} className="match-replay-row">
+          <div className="match-replay-info">
+            <h3>Frame {frame.frame_number}</h3>
+            {replay ? <p>{[describeFrame?.(frame), winTypes[frame.special_event ?? 'regular']].filter(Boolean).join(' · ')}</p>
+              : <p className="match-replay-status"><Icon name="clock" size={14} />
+                <span>{recording?.state === 'cleanup' ? 'Removing recording…' : recording?.state === 'uploading' ? 'Upload pending' : 'Preparing replay'}</span>
+              </p>}
+          </div>
+          {replay ? <div className="replay-row-actions">
+            <button type="button" className="replay-icon-action" aria-label={`Watch replay for frame ${frame.frame_number}`} onClick={() => watch(frame)}>
+              <Icon name="play" size={18} />
+            </button>
+            {shotsAction(frame, replay)}
+          </div>
+            : recording?.owned && recording.state === 'uploading' && <RecordingUploadAction userId={userId} frame={frame} refreshKey={`${recording.state}:${attempt}`} onManage={status => setManagedUpload({ frame, status })} onPublished={() => setAttempt(n => n + 1)} />}
+        </li>)}
+      </ul>}
+      {availability === 'ready' && replayRows.length > replayPreviewLimit && <button type="button" className="button button-secondary view-all-replays" aria-expanded={showAllReplays} aria-controls={replayListId} onClick={() => setShowAllReplays(value => !value)}>{showAllReplays ? 'Show fewer' : `View all (${replayRows.length})`}<Icon name={showAllReplays ? 'chevronUp' : 'chevronDown'} size={16} /></button>}
+      {availability === 'ready' && eligibleFrames.length > 0 && <button type="button" className="button frame-recording-action add-frame-recording" onClick={() => setAdding(true)}><Icon name="upload" />Add frame recording</button>}
+      {availability === 'ready' && eligibleFrames.length === 0 && <p className="annotation recording-availability" role="status">{!uploadsEnabled ? 'Recording uploads are disabled in this build.' : !upload?.playerId ? 'Your linked player identity is unavailable.' : !upload.detailEligible ? 'This match is not eligible for recordings.' : !archiveFrames.some(f => f.status === 'completed' && f.detail_eligible && f.participants.some(p => p.player_id === upload.playerId)) ? 'No eligible completed frames for this account.' : 'Every eligible frame already has a recording.'}</p>}
     </section>}
     {children((frame, placement = 'row') => {
       if (availability !== 'ready' || frame.status !== 'completed') return null
-      const attached = replays.some(r => r.frame_id === frame.id && r.group_id === frame.group_id)
-      if (placement === 'row') return attached ? <button type="button" className="text-button frame-replay-indicator" aria-label={`Watch replay for frame ${frame.frame_number}`} onClick={() => void watch(frame)}><Icon name="video" size={16} />Replay</button> : null
-      if (attached) return <button type="button" className="button frame-recording-action" aria-label={`Watch replay for frame ${frame.frame_number}`} onClick={() => void watch(frame)}><Icon name="play" /><span>Watch replay</span></button>
+      const attached = replays.find(r => r.frame_id === frame.id && r.group_id === frame.group_id)
+      if (attached) return <div className="replay-row-actions">
+        <button type="button" className={placement === 'row' ? 'replay-icon-action frame-replay-indicator' : 'button frame-recording-action'}
+          aria-label={`Watch replay for frame ${frame.frame_number}`} onClick={() => watch(frame)}>
+          <Icon name="play" size={18} />{placement === 'details' && <span>Watch replay</span>}
+        </button>
+        {shotsAction(frame, attached)}
+      </div>
+      if (placement === 'row') return null
       if (import.meta.env?.VITE_FRAME_RECORDING_UPLOADS !== 'true') return <p className="annotation">Uploads unavailable in this build.</p>
       if (!upload?.playerId) return <p className="annotation">Player identity unavailable.</p>
       if (!upload.detailEligible || !frame.detail_eligible) return <p className="annotation">Recording unavailable for this frame.</p>
@@ -105,8 +124,11 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
       onRemoved={() => { setManagedUpload(null); setAttempt(n => n + 1) }} />}
     {playback && <ReplayViewer key={playback.replay.storage_path} userId={userId}
       replay={{ ...match, ...playback.replay, frame_number: playback.frame.frame_number }}
-      description={describeFrame?.(playback.frame)} onClose={() => setPlayback(null)}
-      onDeleted={upload?.detailEligible && playback.frame.detail_eligible && playback.frame.participants.some(p => p.player_id === upload.playerId) ? () => {
+      initialView={playback.view} description={describeFrame?.(playback.frame)} onClose={() => {
+        setPlayback(null)
+        setShotCountsRevision(n => n + 1)
+      }}
+      onDeleted={canReview(playback.frame) ? () => {
         setReplays(rows => rows.filter(r => r.storage_path !== playback.replay.storage_path))
         setAttempt(n => n + 1)
       } : undefined} />}

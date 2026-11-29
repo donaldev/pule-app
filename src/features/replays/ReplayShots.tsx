@@ -255,7 +255,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     {error && <div className="shot-feedback"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" disabled={busy} onClick={reload}>Reload shots</button></div>}
     {!shots && !error && <p role="status">Loading shots…</p>}
-    {shots && !total && <p>No shots are available for this replay.</p>}
+    {shots && !total && <p>Watch the full replay.</p>}
     {mode === 'edit' && current ? <ShotEditor key={current.candidate_key} shot={current} number={number} busy={busy}
       onScrub={ms => transport.current?.seek(ms, undefined, true)} onPreview={bounds => transport.current?.seek(bounds.start, bounds.end)}
       onSave={bounds => void review(current, 'edit', bounds)} onCancel={() => {

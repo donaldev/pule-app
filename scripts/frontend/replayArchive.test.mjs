@@ -2,9 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import ts from 'typescript'
+const shotsButton = await readFile(new URL('../../src/features/replays/ReplayShotsButton.tsx', import.meta.url), 'utf8')
 const text = await readFile(new URL('../../src/features/connected/FrameReplays.tsx', import.meta.url), 'utf8')
 const viewerText = await readFile(new URL('../../src/features/replays/ReplayViewer.tsx', import.meta.url), 'utf8')
-const source = (text + viewerText).replace(/^import .*$/gm, '').replaceAll("import.meta.env?.VITE_FRAME_RECORDING_UPLOADS", "'true'")
+const source = (text + viewerText + shotsButton).replace(/^import .*$/gm, '').replaceAll("import.meta.env?.VITE_FRAME_RECORDING_UPLOADS", "'true'")
 const prelude = `
 const React={createElement:(type,props,...children)=>({type,props:props??{},children}),Fragment:'fragment'};
 const Icon='Icon',Modal='Modal',MatchDisclosureHeading='Disclosure',MatchRecordingPicker='MatchRecordingPicker',RecordingUploadAction='RecordingUploadAction';
@@ -15,8 +16,9 @@ const useRef=initial=>{const h=globalThis.archive,i=h.cursor++;return h.states[i
 const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;const i=h.effectCursor++;h.viewerEffects??=[];const prior=h.viewerEffects[i];if(!prior||deps.some((v,j)=>v!==prior.deps[j])){prior?.cleanup?.();h.viewerEffects[i]={deps,cleanup:fn()}}};
 const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
+const useReplayShotCounts=()=>globalThis.archive.shotCounts;
 const getReplayTableCalibration=async()=>null;
-const ReplayControls='ReplayControls',ReplayOptions='ReplayOptions';
+const ReplayControls='ReplayControls',ReplayOptions='ReplayOptions',ReplayShots='ReplayShots';
 const originalView={x:0,y:0,scale:1};
 
 const useReplayZoom=()=>({transform:{scale:1,x:0,y:0}});
@@ -33,7 +35,7 @@ const compiled = ts.transpileModule(prelude + source, { compilerOptions: { targe
 const { FrameReplays, ReplayViewer } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
 const frame = n => ({ id: `frame-${n}`, group_id: 'group', frame_number: n, status: 'completed', detail_eligible: true, participants: [{ player_id: 'player' }], elapsed_ms: 74000 })
 const replay = n => ({ frame_id: `frame-${n}`, group_id: 'group', session_id: 'session', storage_path: `session/frame-${n}.mp4` })
-const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === 'object' ? [tree, ...tree.children.flatMap(nodes), ...nodes(tree.props.actions)] : []
+const nodes = tree => tree?.type?.name === 'ReplayShotsButton' ? nodes(tree.type(tree.props)) : Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === 'object' ? [tree, ...tree.children.flatMap(nodes), ...nodes(tree.props.actions)] : []
 const find = (tree, predicate) => nodes(tree).find(predicate)
 const button = (tree, label) => find(tree, n => n.type === 'button' && nodes(n).some(child => child.children.includes(label)))
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -64,7 +66,7 @@ test('empty, one and 40-frame archives count only loaded published replays; add 
   assert.equal(find(tree,n=>n.type==='history').props.total,rows.length)
   assert.equal(nodes(tree).filter(n=>n.type==='button'&&n.props.className?.includes('frame-replay-indicator')).length,rows.length)
   assert.equal(nodes(tree).filter(n=>n.type==='RecordingUploadAction').length,count-rows.length)
-  if(count){const indicator=find(tree,n=>n.type==='frame').children[0];assert.equal(indicator.type,'button');assert.equal(typeof indicator.props.onClick,'function')}
+  if(count){const indicator=find(find(tree,n=>n.type==='frame'),n=>n.type==='button'&&n.props.className?.includes('frame-replay-indicator'));assert.equal(typeof indicator.props.onClick,'function')}
  }
  const render=setup([],1,false);assert.equal(find(render(),n=>n.type==='RecordingUploadAction'),undefined)
 })
@@ -74,12 +76,25 @@ test('replay opens full-screen with the exact source and preserves deletion auth
  assert.deepEqual(archive.signed,[['account','session/frame-1.mp4']])
  let video=find(tree,n=>n.type==='video');assert.ok(find(tree,n=>n.type==='ReplayControls'));assert.equal(video.props.playsInline,true)
  assert.equal(find(tree,n=>n.type==='Modal'&&n.props.title==='Frame 1 replay').props.fullScreen,true)
+ assert.equal(find(tree,n=>n.type===ReplayViewer).props.initialView,'replay')
  button(tree,'Delete Replay').props.onClick();tree=render();assert.equal(archive.removed.length,0)
  button(tree,'Keep replay').props.onClick();tree=render();assert.equal(find(tree,n=>n.type==='Modal'&&n.props.title.startsWith('Delete replay')),undefined)
  button(tree,'Delete Replay').props.onClick();tree=render();await button(tree,'Delete video').props.onClick();tree=render()
  assert.deepEqual(archive.removed,[['account','frame-1',{path:'session/frame-1.mp4'}]])
  assert.equal(find(tree,n=>n.type==='history').props.total,0);assert.ok(find(tree,n=>n.type==='RecordingUploadAction'))
  const readOnly=setup([replay(1)],1,false);button(readOnly(),'Watch replay').props.onClick();await tick();assert.equal(button(readOnly(),'Delete Replay'),undefined)
+})
+test('indexed rows open Shots directly and older replays retain Full Replay', () => {
+ const render=setup([replay(1),replay(2)],2,true,true)
+ archive.shotCounts=new Map([['session/frame-1.mp4',{watchable:7,awaiting:2}]])
+ const tree=render()
+ const target=find(tree,n=>n.type==='button'&&n.props['aria-label']==='Frame 1 shots: 7 watchable, 2 awaiting review')
+ assert.ok(target)
+ assert.equal(find(tree,n=>n.props['aria-label']?.startsWith('Frame 2 shots:')),undefined)
+ target.props.onClick()
+ const opened=render()
+ assert.equal(find(opened,n=>n.type===ReplayViewer).props.initialView,'shots')
+ assert.equal(find(opened,n=>n.props.className==='replay-player replay-player-shots').props['data-gallery'],true)
 })
 test('signing and deletion errors remain visible without discarding the replay',async()=>{
  const render=setup([replay(1)]);archive.signError=true;button(render(),'Watch replay').props.onClick();render();await tick();let tree=render();assert.ok(button(tree,'Retry playback'))
@@ -137,7 +152,7 @@ test('dedicated archive shares published frames and excludes them from the Add f
   let tree=render();const summary=find(tree,n=>n.props.className==='match-replays-heading').children[1];assert.equal(summary.children.join(''),`${rows.length} total · ${rows.length} ready`)
   assert.equal(nodes(tree).filter(n=>n.props.className==='match-replay-row').length,Math.min(5,rows.length))
   if(rows.length>5){find(tree,n=>n.props.className?.includes('view-all-replays')).props.onClick();tree=render();assert.equal(nodes(tree).filter(n=>n.props.className==='match-replay-row').length,rows.length)}
-  assert.notEqual(find(tree,n=>n.props.className==='match-replays-content').props.hidden,true)
+  assert.equal(find(tree,n=>n.props.className==='match-replay-list')?.props.hidden,undefined)
   button(tree,'Add frame recording').props.onClick();tree=render()
   const picker=find(tree,n=>n.type==='MatchRecordingPicker')
   assert.deepEqual(picker.props.eligibleFrames.map(f=>f.id),frames.filter(f=>!rows.some(r=>r.frame_id===f.id)).map(f=>f.id))

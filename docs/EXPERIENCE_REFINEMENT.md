@@ -147,16 +147,18 @@ only viewing, and the boundary editor retains millisecond precision.
 
 ## Phase 4 — Shot discoverability
 
-- [ ] Establish a consistent target icon representing Pule Shots.
-- [ ] Display target indicators on indexed replays in Match History and My Replays.
-- [ ] Display actual watchable shot counts and review availability.
-- [ ] Target action opens Shots directly.
-- [ ] Replay action opens Full Replay.
-- [ ] Simplify match replay rows.
-- [ ] Remove duplicated frame numbers.
-- [ ] Reduce excessive nested containers.
-- [ ] Do not display unnecessary missing-index warnings for older replays.
-- [ ] Use actual metadata rather than hardcoded counts.
+- [x] Establish a consistent target icon representing Pule Shots.
+- [x] Display target indicators on indexed replays in Match History and My Replays.
+- [x] Display actual watchable shot counts and review availability.
+- [x] Target action opens Shots directly.
+- [x] Replay action opens Full Replay.
+- [x] Simplify match replay rows.
+- [x] Remove duplicated frame numbers.
+- [x] Reduce excessive nested containers.
+- [x] Do not display unnecessary missing-index warnings for older replays.
+- [x] Use actual metadata rather than hardcoded counts.
+
+- [ ] Verify replay and Shots actions on a physical Android device.
 
 ## Phase 5 — Account and My Shots redesign
 

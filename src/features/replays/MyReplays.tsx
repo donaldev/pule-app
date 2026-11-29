@@ -5,13 +5,17 @@ import type { MyReplay } from '../../data/remote/database.types'
 import { listMyReplays } from '../../data/remote/replayService'
 import { displayDate } from '../results/presentation'
 import { ReplayDownload, ReplayViewer } from './ReplayViewer'
+import { ReplayShotsButton } from './ReplayShotsButton'
+import { useReplayShotCounts } from './useReplayShotCounts'
 
 export function MyReplays({ userId }: { userId: string }) {
   const [rows, setRows] = useState<MyReplay[]>([])
   const [attempt, setAttempt] = useState(0)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
-  const [playing, setPlaying] = useState<Extract<MyReplay, { status: 'ready' }> | null>(null)
+  const [playing, setPlaying] = useState<{ replay: Extract<MyReplay, { status: 'ready' }>; view: 'replay' | 'shots' } | null>(null)
+  const [shotCountsRevision, setShotCountsRevision] = useState(0)
+  const shotCounts = useReplayShotCounts(userId, rows, attempt + shotCountsRevision)
 
   useEffect(() => {
     let active = true
@@ -68,11 +72,12 @@ export function MyReplays({ userId }: { userId: string }) {
         <ul>{match.map(replay => <li key={replay.frame_id}>
           <a href={href} className="my-replays-frame">Frame {replay.frame_number}</a>
           {replay.status === 'ready' ? <>
-            <span className="my-replays-status">Ready</span>
             <div className="my-replays-actions">
-              <button type="button" className="replay-icon-action" aria-label={`Watch replay for Frame ${replay.frame_number}`} onClick={() => setPlaying(replay)}>
+              <button type="button" className="replay-icon-action" aria-label={`Watch replay for Frame ${replay.frame_number}`} onClick={() => setPlaying({ replay, view: 'replay' })}>
                 <Icon name="play" size={18} />
               </button>
+              <ReplayShotsButton counts={shotCounts?.get(replay.storage_path)} canReview={replay.can_delete} frameNumber={replay.frame_number}
+                onClick={() => setPlaying({ replay, view: 'shots' })} />
               <ReplayDownload userId={userId} replay={replay} iconOnly />
             </div>
           </> : <span className="my-replays-status">
@@ -82,10 +87,13 @@ export function MyReplays({ userId }: { userId: string }) {
         </li>)}</ul>
       </section>
     })}
-    {playing && <ReplayViewer key={playing.storage_path} userId={userId} replay={playing}
-      description={`${playing.venue_name} · ${displayDate(playing.occurred_on)}`} onClose={() => setPlaying(null)}
-      onDeleted={playing.can_delete ? () => {
-        setRows(current => current.filter(replay => replay.storage_path !== playing.storage_path))
+    {playing && <ReplayViewer key={playing.replay.storage_path} userId={userId} replay={playing.replay} initialView={playing.view}
+      description={`${playing.replay.venue_name} · ${displayDate(playing.replay.occurred_on)}`} onClose={() => {
+        setPlaying(null)
+        setShotCountsRevision(n => n + 1)
+      }}
+      onDeleted={playing.replay.can_delete ? () => {
+        setRows(current => current.filter(replay => replay.storage_path !== playing.replay.storage_path))
         refresh()
       } : undefined} />}
   </section>

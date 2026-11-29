@@ -1062,34 +1062,36 @@
 .frame-row-meta { display:flex; align-items:center; flex-wrap:wrap; row-gap:2px; }
 .frame-row-meta .frame-duration { margin-top:0; }
 
-/* The match archive and sporting rows share one replay association/viewer. */
-.connected-app .frame-summary-toggle { grid-template-columns:38px minmax(0,1fr) 76px 44px; }
-.frame-summary-toggle .frame-disclosure-mark { grid-column:4; }
-.frame-history-header > .frame-replay-action { position:absolute; right:52px; top:50%; transform:translateY(-50%); }
-.connected-app .frame-replay-action .frame-replay-indicator { display:flex; align-items:center; justify-content:center; gap:4px; min-width:72px; min-height:44px; margin:0; padding:4px; color:var(--brass); font-size:12px; }
+/* Sporting details and playback actions remain separate touch targets. */
+.connected-app .frame-history-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px; }
+.connected-app .frame-summary-toggle { grid-template-columns:38px minmax(0,1fr) 44px; }
+.frame-summary-toggle .frame-disclosure-mark { grid-column:3; }
+.connected-app .frame-history-header > .frame-replay-action { position:static; transform:none; }
+.frame-replay-action:empty { display:none; }
+.connected-app .frame-replay-action .frame-replay-indicator { margin:0; }
+.replay-row-actions { display:flex; align-items:center; gap:2px; }
+.replay-shots-action > span { display:flex; gap:3px; align-items:center; font-variant-numeric:tabular-nums; }
+.replay-shots-action small { font-size:.65rem; line-height:1.1; white-space:nowrap; }
+.replay-view-switch button:has(svg) { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
 .match-replays-heading { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; margin-bottom:12px; }
 .match-replays-heading h2 { margin:0; color:var(--text); font-size:clamp(1.125rem, 2vw, 1.375rem); }
 .match-replays-heading p { margin:0; color:#ead9c5; font-size:.875rem; font-variant-numeric:tabular-nums; }
-.match-replays-content { min-width:0; }
-.match-replay-list { list-style:none; margin:0; padding:0; border:1px solid #536253; border-radius:var(--radius-control); background:#14392b; color:var(--text); }
-.match-replay-row { display:grid; grid-template-columns:auto minmax(0,1fr); grid-auto-flow:column; align-items:center; gap:clamp(8px, 2vw, 16px); min-height:64px; padding:5px clamp(8px, 2vw, 14px); }
-.match-replay-row + .match-replay-row { border-top:1px solid #416052; }
-.match-replay-number { display:grid; place-items:center; min-width:36px; min-height:36px; padding-inline:4px; border-radius:8px; background:#203126; color:#e9cf9a; font-size:1rem; font-weight:750; font-variant-numeric:tabular-nums; }
+.match-replay-list { list-style:none; margin:0; padding:0; color:var(--text); }
+.match-replay-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:clamp(8px, 2vw, 16px); min-height:64px; padding:5px clamp(8px, 2vw, 14px); }
+.match-replay-row + .match-replay-row { border-top:1px solid #765f494f; }
 .match-replay-info h3 { margin:0; font-size:1rem; font-weight:750; line-height:1.2; }
 .match-replay-info p { margin:3px 0 0; color:#e1e7d9; font-size:.875rem; line-height:1.2; overflow-wrap:anywhere; }
 .match-replay-info .match-replay-status { display:flex; align-items:center; gap:5px; color:#c0cec2; }
 .match-replay-status svg { flex:none; }
-.connected-app .match-replays .match-replay-watch { display:inline-flex; justify-content:center; min-width:62px; min-height:44px; padding:4px 10px; background:var(--brass); color:#10271d; border:1px solid var(--brass); font-size:.875rem; }
 .connected-app .match-replays .replay-pending { min-width:44px; min-height:44px; padding:4px; color:#ead5a9; }
 .connected-app .match-replays .view-all-replays { display:flex; align-items:center; gap:6px; min-height:44px; margin-top:8px; padding:4px 12px; color:#f4dfb7; border-color:#967b5d; font-size:.875rem; }
 .match-replays .add-frame-recording { margin-top:10px; justify-content:center; width:100%; }
-.match-replays-content > .annotation { color:#ead9c5; }
+.match-replays > .annotation { color:#ead9c5; }
 .replay-frame-picker { display:grid; gap:10px; }
 .replay-frame-picker label { display:grid; gap:6px; }
 .replay-frame-picker select { width:100%; min-height:44px; max-width:100%; background:var(--felt); color:var(--text); }
 .replay-frame-picker p { margin:0; }
 .replay-frame-status { min-height:2.5em; display:flex; align-items:center; }
-@media(max-width:360px) { .connected-app .frame-summary-toggle { grid-template-columns:38px minmax(0,1fr) 70px 44px; } }
 
 /* Completed nights: result, visible momentum/replays, then the sporting archive. */
 .connected-app .completed-match-page :is(.momentum-section,.match-replays) { margin-top:16px; padding:16px; background:var(--walnut); border-radius:var(--radius-card); }
@@ -1159,6 +1161,7 @@
   display:inline-grid; place-items:center; flex-shrink:0; min-width:44px; min-height:44px;
   padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--brass);
 }
+.replay-shots-action { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; gap:0; padding-inline:4px; }
 .replay-icon-action:hover:not(:disabled) { border-color:var(--brass); background:var(--walnut); }
 .replay-icon-action:disabled { opacity:.5; }
 .replay-player-actions { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:start; gap:10px 16px; margin-top:12px; }

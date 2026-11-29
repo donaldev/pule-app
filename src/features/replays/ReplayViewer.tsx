@@ -49,21 +49,22 @@ export function ReplayDownload({ userId, replay, iconOnly = false }: {
   </div>
 }
 
-export function ReplayViewer({ userId, replay, description, onClose, onDeleted, collection }: {
+export function ReplayViewer({ userId, replay, description, onClose, onDeleted, collection, initialView = 'replay' }: {
   userId: string
   replay: PlayableReplay
   description?: string
+  initialView?: 'replay' | 'shots'
   onClose: () => void
   onDeleted?: () => void
   collection?: { shot: MyShot; index: number; count: number; navigate: (direction: number) => void; removed: () => void }
 }) {
-  const [showShots, setShowShots] = useState(false)
+  const [showShots, setShowShots] = useState(initialView === 'shots')
   const [playingShots, setPlayingShots] = useState(false)
   const [loop, setLoop] = useState(false)
   const [slow, setSlow] = useState(false)
   const [muted, setMuted] = useState(false)
   const [tableFocus, setTableFocus] = useState(false)
-  const [openedShots, setOpenedShots] = useState(false)
+  const [openedShots, setOpenedShots] = useState(initialView === 'shots')
   const [playback, setPlayback] = useState<PlaybackState>({ ready: false, playing: false, message: 'Opening replay…', error: '' })
   const transport = useRef<ReturnType<typeof createReplayPlayback> | null>(null)
   const [reviewing, setReviewing] = useState(false)
@@ -262,7 +263,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
             setPlayingShots(false)
             setOpenedShots(true)
             setShowShots(true)
-          }}>Shots</button>
+          }}><Icon name="target" size={17} />Shots</button>
         </div>}
         <div className="replay-media" hidden={gallery}>
           <div className="replay-stage" ref={stage} data-immersive={immersive}
