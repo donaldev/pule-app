@@ -1,4 +1,4 @@
-import { CanvasSink, Conversion, Input, MP4, Mp4OutputFormat, Output, StreamTarget, UrlSource } from 'mediabunny'
+import { BlobSource, CanvasSink, Conversion, EncodedPacketSink, Input, MP4, Mp4OutputFormat, Output, StreamTarget, UrlSource } from 'mediabunny'
 import type { ShotBounds } from './shotTimeline'
 
 function openReplay(url: string) {
@@ -13,18 +13,30 @@ class ShotExportError extends Error {}
 export async function extractShot(url: string, bounds: ShotBounds, signal: AbortSignal) {
   signal.throwIfAborted()
   const input = openReplay(url)
-  const chunks: Uint8Array<ArrayBuffer>[] = []
+  const pageSize = 1024 * 1024
+  const limit = 64 * pageSize
+  const pages: Uint8Array<ArrayBuffer>[] = []
   let bytes = 0
   const target = new StreamTarget(new WritableStream({
     write({ data, position }) {
-      if (position !== bytes || bytes + data.byteLength > 64 * 1024 * 1024) {
+      if (position + data.byteLength > limit) {
         throw new ShotExportError('This shot is too large to save here. Try trimming it or download the full replay.')
       }
-      bytes += data.byteLength
-      chunks.push(data.slice())
+      // A regular MP4 patches the mdat header after writing the samples.
+      for (let cursor = 0; cursor < data.byteLength;) {
+        const offset = position + cursor
+        const page = Math.floor(offset / pageSize)
+        const slot = offset % pageSize
+        const count = Math.min(pageSize - slot, data.byteLength - cursor)
+        pages[page] ??= new Uint8Array(pageSize)
+        pages[page].set(data.subarray(cursor, cursor + count), slot)
+        cursor += count
+      }
+      bytes = Math.max(bytes, position + data.byteLength)
     },
   }))
-  const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'fragmented' }), target })
+  // Finalize the movie and track tables for offline galleries and sharing.
+  const output = new Output({ format: new Mp4OutputFormat({ fastStart: false }), target })
   let conversion: Conversion | undefined
   function cancel() {
     if (conversion) void conversion.cancel().catch(() => {})
@@ -32,8 +44,20 @@ export async function extractShot(url: string, bounds: ShotBounds, signal: Abort
   }
   signal.addEventListener('abort', cancel, { once: true })
   try {
+    const sourceVideo = await input.getPrimaryVideoTrack()
+    const sourceAudio = await input.getPrimaryAudioTrack()
+    if (!sourceVideo) throw new ShotExportError('The replay has no exportable video track.')
+    const start = bounds.start / 1000
+    const end = bounds.end / 1000
+    const endKeyframe = await new EncodedPacketSink(sourceVideo).getKeyPacket(end, { verifyKeyPackets: true })
+    // Copying a partial final GOP can discard frames that depend on a reference
+    // beyond the trim. A complete GOP can retain its original encoded packets.
+    const copyEnd = (endKeyframe && Math.abs(endKeyframe.timestamp - end) < 0.000001)
+      || end >= await sourceVideo.computeDuration()
+    signal.throwIfAborted()
     conversion = await Conversion.init({
-      input, output, tracks: 'primary', trim: { start: bounds.start / 1000, end: bounds.end / 1000 },
+      input, output, tracks: 'primary', trim: { start, end },
+      video: { codec: 'avc', forceTranscode: !copyEnd }, audio: { codec: 'aac' },
       copy: { boundaryPolicy: 'shrink', boundaryTolerance: 0 }, tags: {}, showWarnings: false,
     })
     signal.throwIfAborted()
@@ -42,8 +66,23 @@ export async function extractShot(url: string, bounds: ShotBounds, signal: Abort
     }
     await conversion.execute()
     signal.throwIfAborted()
-    if (!bytes) throw new ShotExportError('The selected bounds contain no exportable video.')
-    return new Blob(chunks, { type: 'video/mp4' })
+    const clip = new Blob(pages.map((page, index) => page.subarray(0, Math.min(pageSize, bytes - index * pageSize))),
+      { type: 'video/mp4' })
+    const exported = new Input({ source: new BlobSource(clip), formats: [MP4] })
+    try {
+      const video = await exported.getPrimaryVideoTrack()
+      const audio = await exported.getPrimaryAudioTrack()
+      if (!video || !(await video.computeDuration() > 0)) {
+        throw new ShotExportError('The selected bounds contain no exportable video. Try a slightly longer clip.')
+      }
+      if (sourceAudio && (!audio || !(await audio.computeDuration() > 0))) {
+        throw new ShotExportError('The selected bounds contain no exportable audio. Try a slightly longer clip.')
+      }
+    } finally {
+      exported.dispose()
+    }
+    signal.throwIfAborted()
+    return clip
   } catch (error) {
     signal.throwIfAborted()
     if (error instanceof ShotExportError) throw error
