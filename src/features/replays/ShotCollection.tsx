@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReplayShot } from '../../data/remote/database.types'
-import { Icon } from '../../components/ui/Icon'
-import { playbackTime } from './shotTimeline'
+import { ShotThumbnail } from './ShotThumbnail'
 
 export function ShotCollection({ shots, selected, onSelect, sign, visible }: {
   shots: ReplayShot[]; visible: boolean
@@ -10,6 +9,7 @@ export function ShotCollection({ shots, selected, onSelect, sign, visible }: {
   sign: () => Promise<string>
 }) {
   const collection = useRef<HTMLUListElement>(null)
+  const lastViewed = useRef<string>(undefined)
   const thumbnails = useRef(new Map<string, string>())
   const [images, setImages] = useState(new Map<string, string>())
 
@@ -57,8 +57,10 @@ export function ShotCollection({ shots, selected, onSelect, sign, visible }: {
   }, [shots, sign])
 
   useEffect(() => {
-    if (visible && selected) collection.current?.querySelector('[aria-pressed="true"]')
+    if (!visible) return
+    if (selected && lastViewed.current !== selected) collection.current?.querySelector('[aria-pressed="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    lastViewed.current = selected
   }, [selected, visible])
 
   return <ul className="shot-collection" ref={collection}>
@@ -68,10 +70,10 @@ export function ShotCollection({ shots, selected, onSelect, sign, visible }: {
       const key = `${shot.candidate_key}:${start}:${end}`
       const thumbnail = images.get(key)
       return <li key={shot.candidate_key}>
-        <button type="button" aria-pressed={selected === shot.candidate_key} onClick={() => onSelect(shot)}
+        <button type="button" aria-pressed={selected === shot.candidate_key} onClick={() => { lastViewed.current = shot.candidate_key; onSelect(shot) }}
           data-thumbnail-key={key} data-thumbnail-time={Math.round((start + end) / 2)}>
-          <span className="shot-tile-image">{thumbnail ? <img src={thumbnail} alt="" /> : <Icon name="play" size={24} />}</span>
-          <span className="shot-tile-label"><strong>Shot {index + 1}</strong><small>{playbackTime(end - start)}</small></span>
+          <ShotThumbnail image={thumbnail} duration={end - start} />
+          <span className="shot-tile-label"><strong>Shot {index + 1}</strong></span>
         </button>
       </li>
     })}

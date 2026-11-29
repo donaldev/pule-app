@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Back } from '../../components/ui/Primitives'
-import { Icon } from '../../components/ui/Icon'
 import { listMyShots, signFrameReplay } from '../../data/remote/replayService'
 import type { MyShot } from '../../data/remote/database.types'
 import { displayDate } from '../results/presentation'
 import { ReplayViewer } from './ReplayViewer'
-import { playbackTime } from './shotTimeline'
+import { ShotThumbnail } from './ShotThumbnail'
 
 const keyOf = (shot: MyShot) => `${shot.frame_id}:${shot.candidate_key}`
 let thumbnailWork = Promise.resolve()
@@ -35,11 +34,7 @@ function FavouriteThumbnail({ userId, shot }: { userId: string; shot: MyShot }) 
     if (tile.current) observer.observe(tile.current)
     return () => { observer.disconnect(); controller.abort() }
   }, [userId, shot])
-  return <span className="shot-tile-image my-shot-thumbnail" ref={tile}>
-    {image && <img src={image} alt="" />}
-    <span className="my-shot-play"><Icon name="play" size={19} /></span>
-    <span className="my-shot-duration">{playbackTime(shot.effective_replay_end_ms - shot.effective_replay_start_ms)}</span>
-  </span>
+  return <ShotThumbnail image={image} duration={shot.effective_replay_end_ms - shot.effective_replay_start_ms} tileRef={tile} />
 }
 
 export function MyShots({ userId }: { userId: string }) {
@@ -48,13 +43,14 @@ export function MyShots({ userId }: { userId: string }) {
   const [attempt, setAttempt] = useState(0)
   const [playing, setPlaying] = useState<string>()
   const [selected, setSelected] = useState<string>()
+  const openedShot = useRef<string>(undefined)
   const gallery = useRef<HTMLUListElement>(null)
   function play(key: string | undefined) {
     setSelected(key)
     setPlaying(key)
   }
   useEffect(() => {
-    if (!playing && selected) gallery.current?.querySelector('[aria-pressed="true"]')
+    if (!playing && selected && selected !== openedShot.current) gallery.current?.querySelector('[aria-pressed="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [playing, selected])
   useEffect(() => {
@@ -87,7 +83,7 @@ export function MyShots({ userId }: { userId: string }) {
     {shots?.length === 0 && <p className="my-replays-empty">Favourite a shot from any replay to save it here.</p>}
     {!!shots?.length && <ul className="shot-collection" ref={gallery}>
       {shots.map(shot => <li key={keyOf(shot)}>
-        <button type="button" aria-pressed={selected === keyOf(shot)} onClick={() => play(keyOf(shot))}>
+        <button type="button" aria-pressed={selected === keyOf(shot)} onClick={() => { openedShot.current = keyOf(shot); play(keyOf(shot)) }}>
           <FavouriteThumbnail userId={userId} shot={shot} />
           <span className="my-shot-context">
             <strong>{shot.venue_name}</strong>

@@ -14,6 +14,8 @@ const useId=()=> 'replay-list';
 const useCallback=(fn,deps)=>{const i=globalThis.archive.cursor++;const prior=archive.states[i];if(prior&&deps.every((v,j)=>v===prior.deps[j]))return prior.fn;archive.states[i]={fn,deps};return fn;};
 const useRef=initial=>{const h=globalThis.archive,i=h.cursor++;return h.states[i]??(h.states[i]={current:initial})};
 const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;const i=h.effectCursor++;h.viewerEffects??=[];const prior=h.viewerEffects[i];if(!prior||deps.some((v,j)=>v!==prior.deps[j])){prior?.cleanup?.();h.viewerEffects[i]={deps,cleanup:fn()}}};
+const useLayoutEffect=useEffect;
+const useReplayNotice=()=>({notice:'',announce(){}});
 const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
 const useReplayShotCounts=()=>globalThis.archive.shotCounts;
@@ -88,9 +90,9 @@ test('indexed rows open Shots directly and older replays retain Full Replay', ()
  const render=setup([replay(1),replay(2)],2,true,true)
  archive.shotCounts=new Map([['session/frame-1.mp4',{watchable:7,awaiting:2}]])
  const tree=render()
- const target=find(tree,n=>n.type==='button'&&n.props['aria-label']==='Frame 1 shots: 7 watchable, 2 awaiting review')
+ const target=find(tree,n=>n.type==='button'&&n.props['aria-label']==='Frame 1: 7 shots, 2 awaiting review')
  assert.ok(target)
- assert.equal(find(tree,n=>n.props['aria-label']?.startsWith('Frame 2 shots:')),undefined)
+ assert.equal(find(tree,n=>n.props['aria-label']?.startsWith('Frame 2:')),undefined)
  target.props.onClick()
  const opened=render()
  assert.equal(find(opened,n=>n.type===ReplayViewer).props.initialView,'shots')

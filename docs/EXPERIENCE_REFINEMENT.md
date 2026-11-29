@@ -181,6 +181,9 @@ from `d887db7`. [Cloudflare Pages deployment](https://dash.cloudflare.com/?to=/0
 
 ## Phase 5 — Account and My Shots redesign
 
+Production is serving commit `e55f059`. The live assets include the updated
+Account and My Shots layouts. [Cloudflare Pages deployment](https://dash.cloudflare.com/?to=/0b582c39aad4b61b13f4728c59299bb7/pages/view/pule-app/16e2a42c-35e4-4976-9694-33098666f993)
+
 ### Account
 - [x] Redesign around the existing linked sporting player identity rather than authentication details.
 - [x] Player identity header with appropriate avatar or initials.
@@ -212,38 +215,49 @@ layout still needs a visual check on a physical device.
 Reinforce the premium traditional pool hall aesthetic.
 
 Compare the suggested reference palette with the existing design tokens.
-- [ ] Evaluate deep charcoal (#0E1510) against existing design tokens.
-- [ ] Evaluate felt green (#14372A) against existing design tokens.
-- [ ] Evaluate brass (#C5A36A) against existing design tokens.
-- [ ] Evaluate warm ivory (#F2EBDD) against existing design tokens.
-- [ ] Evaluate walnut (#4A3426) against existing design tokens.
-- [ ] Evaluate muted sage (#A5B3A7) against existing design tokens.
+- [x] Evaluate deep charcoal (#0E1510) against existing design tokens.
+- [x] Evaluate felt green (#14372A) against existing design tokens.
+- [x] Evaluate brass (#C5A36A) against existing design tokens.
+- [x] Evaluate warm ivory (#F2EBDD) against existing design tokens.
+- [x] Evaluate walnut (#4A3426) against existing design tokens.
+- [x] Evaluate muted sage (#A5B3A7) against existing design tokens.
 
 ### Requirements
-- [ ] Add a dedicated pool table icon for Table Focus beside fullscreen.
-- [ ] Make playback speed directly accessible.
-- [ ] Use a single subtle brass selection border.
-- [ ] Add consistent thumbnail play icons and duration overlays across replay galleries.
-- [ ] Replace “watchable” with “shots”.
-- [ ] Reduce gallery header height and excessive player padding.
-- [ ] Make loop and continuous playback indicators clearer.
-- [ ] Distinguish shot duration from the full replay timeline.
-- [ ] Remove inappropriate bright lime-green accents.
-- [ ] Brass primary actions.
-- [ ] Subtle secondary controls.
-- [ ] Muted destructive action styling.
-- [ ] Reduce excessive walnut surfaces.
-- [ ] Flatter layouts with fewer nested containers.
-- [ ] Consistent typography, spacing and corner radii.
-- [ ] Consistent button hierarchy.
-- [ ] Accessible contrast and touch targets.
-- [ ] Subtle favourite animation.
-- [ ] Haptic feedback where supported.
-- [ ] Stable thumbnail loading placeholders without layout shifts.
-- [ ] Clear download progress and completion feedback.
-- [ ] Preserve gallery scroll position.
-- [ ] Preserve review progress.
-- [ ] Smooth, predictable zoom and navigation gestures.
+- [x] Add a dedicated pool table icon for Table Focus beside fullscreen.
+- [x] Make playback speed directly accessible.
+- [x] Use a single subtle brass selection border.
+- [x] Add consistent thumbnail play icons and duration overlays across replay galleries.
+- [x] Replace “watchable” with “shots”.
+- [x] Reduce gallery header height and excessive player padding.
+- [x] Make loop and continuous playback indicators clearer.
+- [x] Distinguish shot duration from the full replay timeline.
+- [x] Remove inappropriate bright lime-green accents.
+- [x] Brass primary actions.
+- [x] Subtle secondary controls.
+- [x] Muted destructive action styling.
+- [x] Reduce excessive walnut surfaces.
+- [x] Flatter layouts with fewer nested containers.
+- [x] Consistent typography, spacing and corner radii.
+- [x] Consistent button hierarchy.
+- [x] Accessible contrast and touch targets.
+- [x] Subtle favourite animation.
+- [x] Haptic feedback where supported.
+- [x] Stable thumbnail loading placeholders without layout shifts.
+- [x] Clear download progress and completion feedback.
+- [x] Preserve gallery scroll position.
+- [x] Preserve review progress.
+- [x] Smooth, predictable zoom and navigation gestures.
+
+Replay and collection surfaces use the reference charcoal, felt, ivory and
+sage. Existing brass (`#C5A46A`) and walnut (`#4B3325`) are close to the
+reference and remain shared tokens. Replay surfaces use walnut sparingly and
+scope brass accents to avoid changing scoring and statistics.
+
+Download feedback indicates preparation and when the browser download starts.
+Gallery scroll is restored on return, and the active shot is brought into view
+when playback advances. Review decisions continue to persist as they are made.
+
+- [ ] Confirm Phase 6 visuals, touch gestures and haptics on physical Android.
 
 ## Deferred future ideas
 

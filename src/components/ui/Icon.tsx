@@ -30,6 +30,7 @@ export type IconName =
   | 'heart'
   | 'more'
   | 'target'
+  | 'poolTable'
 const paths: Record<IconName, string> = {
   chevronDown: 'm6 9 6 6 6-6',
   chevronUp: 'm6 15 6-6 6 6',
@@ -60,6 +61,7 @@ const paths: Record<IconName, string> = {
   trophy:
     'M8 3h8v7a4 4 0 0 1-8 0V3Zm0 2H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4m-4 2v5m-4 2h8',
   heart: 'M20.8 8.6c0 4.3-8.8 9.4-8.8 9.4S3.2 12.9 3.2 8.6a4.5 4.5 0 0 1 8.8-1.1 4.5 4.5 0 0 1 8.8 1.1Z',
+  poolTable: 'M3 6h18v12H3zM6 9h12v6H6zM3 6l3 3m15-3-3 3M3 18l3-3m15 3-3-3M12 6v3m0 6v3',
   target: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 12h.01',
   more: 'M5 12h.1M12 12h.1M19 12h.1',
   share: 'M12 16V3m-5 5 5-5 5 5M5 13v8h14v-8',

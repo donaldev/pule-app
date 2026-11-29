@@ -78,7 +78,7 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
 
   function up(event: PointerEvent<HTMLButtonElement>) {
     const tracked = pointers.current.delete(event.pointerId)
-    if (!tracked || pointers.current.size || multi.current || !start.current || event.type === 'pointercancel') return
+    if (!tracked || pointers.current.size || multi.current || !start.current || event.type !== 'pointerup') return
     const dx = event.clientX - start.current.x, dy = event.clientY - start.current.y
     if (current.current.scale === 1 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       moved.current = true
