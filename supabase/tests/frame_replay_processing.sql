@@ -102,6 +102,14 @@ begin
  select frame_id into f from test.upload_cases where n=1;
  rows:=app.list_frame_replay_shots(f);
  path:=rows->0->>'storage_path';
+ perform set_config('test.replay_calibration_path',path,false);
+ perform test.ok(app.get_replay_table_calibration(f,path)->>'width'='640','visible replay returns stored calibration');
+ perform test.ok(app.get_replay_table_calibration(f,'wrong.mp4') is null,'calibration requires the exact published path');
+ perform test.ok(app.review_frame_replay_shot(f,path,'75:90',0,'accept')=1,'possible candidate can be kept');
+ perform test.denied(format('select app.review_frame_replay_shot(%L,%L,%L,0,%L)',f,path,'75:90','unaccept'),
+  '40001','stale Keep undo cannot override a decision');
+ perform test.ok(app.review_frame_replay_shot(f,path,'75:90',1,'unaccept')=2,'Keep can be undone');
+ perform test.ok(app.list_frame_replay_shots(f)->1->>'accepted'='false','Keep undo returns the candidate to review');
  perform test.ok(app.set_frame_replay_shot_favourite(f,path,'30:60',true),'visible ready shot can be favourited');
  perform test.ok(app.get_frame_replay_shot_workspace(f)#>>'{shots,0,favourite}'='true','caller favourite is returned');
  perform test.ok(app.get_my_shots()#>>'{0,opponent}' is not null
@@ -127,6 +135,8 @@ begin
  perform test.ok(app.review_frame_replay_shot(f,path,'30:60',3,'reject')=4,'a later rejection persists');
 end $$;
 set request.jwt.claim.sub='20000000-0000-0000-0000-000000000099';
+select test.ok(app.get_replay_table_calibration(frame_id,current_setting('test.replay_calibration_path')) is null,'outsider cannot read calibration')
+from test.upload_cases where n=1;
 select test.ok(app.list_frame_replay_shots(frame_id)='[]','outsider cannot see the index') from test.upload_cases where n=1;
 select test.ok(app.get_frame_replay_shot_workspace(frame_id) is null,'outsider cannot see shot workspace') from test.upload_cases where n=1;
 set request.jwt.claim.sub='20000000-0000-0000-0000-000000000001';

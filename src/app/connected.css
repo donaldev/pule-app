@@ -1450,3 +1450,41 @@
 .my-shot-context { display:block; padding:0 10px 10px; color:var(--muted); font-size:.8rem; }
 .my-shots .shot-collection { margin:0; }
 .shot-tile-image img { object-fit:cover; }
+
+.replay-screen .replay-player[data-review="true"] {
+  width:min(100%,1440px); gap:8px;
+}
+.replay-screen .replay-player[data-review="true"] .replay-stage {
+  height:clamp(170px, calc(100dvh - 335px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 75dvh);
+  overflow:hidden; background:#080d0a; border-radius:10px;
+}
+.replay-screen .replay-player[data-review="true"] .replay-stage video {
+  height:100%; max-height:none; border-radius:0; aspect-ratio:auto;
+}
+.review-zoom-controls { position:absolute; inset:8px 8px auto auto; z-index:3; display:flex; flex-wrap:wrap; gap:6px; }
+.review-zoom-controls button {
+  min-height:44px; padding:0 12px; border-radius:8px; border:1px solid #c6a36780;
+  background:#132219ed; color:#fff7e7; font-size:13px; font-weight:700;
+}
+.replay-player[data-review="true"] .replay-workspace { padding:0; min-width:0; }
+.replay-player[data-review="true"] .shot-workspace-heading { margin:0; align-items:center; }
+.replay-player[data-review="true"] .shot-workspace-heading p { margin:2px 0 0; }
+.shot-review-progress { display:block; width:100%; height:6px; accent-color:var(--brass); margin:6px 0; }
+.replay-player[data-review="true"] .shot-review-position { margin:6px 0; font-size:14px; }
+.replay-player[data-review="true"] .shot-review-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 0; }
+.replay-player[data-review="true"] .shot-review-actions .button { min-height:52px; }
+.replay-player[data-review="true"] .shot-transport { margin:6px 0 0; }
+.replay-player[data-review="true"] :is(.shot-review-adjust,.shot-review-finish) { margin:4px 0 0; }
+.replay-player[data-review="true"] .shot-review-adjust .button,
+.replay-player[data-review="true"] .shot-review-done { min-height:44px; }
+.replay-player[data-review="true"] .shot-review-finish p { flex-basis:auto; margin:0; }
+.replay-player[data-review="true"] .shot-review-finish p:empty { display:none; }
+@media (orientation:landscape) and (min-width:640px) {
+  .replay-screen .replay-player[data-review="true"] { grid-template-columns:minmax(0,2.5fr) minmax(245px,1fr); gap:12px; }
+  .replay-screen .replay-player[data-review="true"] .replay-stage {
+    height:calc(100dvh - 82px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (orientation:portrait) {
+  .replay-screen .replay-player[data-review="true"]:has(.shot-editor) .replay-stage { height:38dvh; }
+}

@@ -78,23 +78,34 @@ still rolling beyond the new tail. Phase 1 uses fixed padding.
 
 ## Phase 2 — Immersive review and Table Focus
 
-- [ ] Dedicated immersive review experience with substantially larger video.
-- [ ] Maximise available screen space for footage.
-- [ ] Automatically play and continuously loop each candidate.
-- [ ] Automatically advance and play the next candidate after Keep or Reject.
-- [ ] Resume at the next unreviewed candidate.
-- [ ] Visual review progress bar.
-- [ ] Immediate undo.
-- [ ] Compact secondary previous/next controls and swipe navigation.
-- [ ] Simplified Keep, Reject and Adjust Clip actions.
-- [ ] Replace Save and Finish Review with Done because decisions already persist.
-- [ ] Handle mobile autoplay restrictions gracefully.
-- [ ] Introduce Table Focus using stored table calibration to centre and magnify the playing area.
-- [ ] Retain sufficient surrounding context to see cue action.
-- [ ] Provide Original view toggle.
-- [ ] Preserve manual pinch zoom, pan and reset.
-- [ ] Keep zoom purely visual, without modifying stored videos or exports.
-- [ ] Gracefully handle missing or invalid calibration.
+- [x] Dedicated immersive review experience with substantially larger video.
+- [x] Maximise available screen space for footage.
+- [x] Automatically play and continuously loop each candidate.
+- [x] Automatically advance and play the next candidate after Keep or Reject.
+- [x] Resume at the next unreviewed candidate.
+- [x] Visual review progress bar.
+- [x] Immediate undo.
+- [x] Compact secondary previous/next controls and swipe navigation.
+- [x] Simplified Keep, Reject and Adjust Clip actions.
+- [x] Replace Save and Finish Review with Done because decisions already persist.
+- [x] Handle mobile autoplay restrictions gracefully.
+- [x] Introduce Table Focus using stored table calibration to centre and magnify the playing area.
+- [x] Retain sufficient surrounding context to see cue action.
+- [x] Provide Original view toggle.
+- [x] Preserve manual pinch zoom, pan and reset.
+- [x] Keep zoom purely visual, without modifying stored videos or exports.
+- [x] Gracefully handle missing or invalid calibration.
+
+Review uses the saved clip boundaries and one video element. Keep and Reject
+persist immediately. Undo reverses the last decision, and reopening review
+starts at the next unreviewed candidate. When autoplay is blocked, Play
+starts the loop.
+
+Table Focus uses the exact published replay’s stored calibration and MP4
+orientation. If the calibration or video geometry is unavailable or invalid,
+review opens with original framing. The zoom only affects the player.
+
+- [ ] Verify review playback, touch gestures and Table Focus on physical Android.
 
 ## Phase 3 — Premium playback experience
 

@@ -30,7 +30,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [undo, setUndo] = useState<ReplayShot>()
+  const [undo, setUndo] = useState<{ shot: ReplayShot; action: 'restore' | 'unaccept' }>()
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -63,30 +63,34 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   const total = original.length + rejectedCount
   const replayEnd = duration || Math.max(1, ...ready.map(shot => boundsOf(shot).end))
 
-  const select = useCallback((shot: ReplayShot | undefined, play = true) => {
+  const select = useCallback((shot: ReplayShot | undefined, play = true, loop = mode === 'review') => {
     setSelected(shot?.candidate_key)
     if (!shot) { transport.current?.stop(); return }
     const bounds = boundsOf(shot)
-    transport.current?.seek(bounds.start, play ? bounds.end : undefined)
-  }, [transport])
+    transport.current?.seek(bounds.start, play ? bounds.end : undefined, false, play && loop ? bounds.start : undefined)
+  }, [transport, mode])
 
   useEffect(() => { onReviewing(reviewing) }, [onReviewing, reviewing])
 
   useEffect(() => {
-    if (!active || reviewing || !overlay || busy) return
+    if (!active || (mode !== 'review' && (reviewing || !overlay)) || busy) return
     swipe.current = direction => {
+      if (!direction) {
+        if (current && mode === 'review') transport.current?.toggle(boundsOf(current), true)
+        return
+      }
       const shot = playlist[index < 0 ? 0 : index + direction]
       if (shot) select(shot)
     }
     return () => { swipe.current = null }
-  }, [active, reviewing, overlay, busy, index, playlist, swipe, select])
+  }, [active, mode, reviewing, overlay, busy, current, index, playlist, swipe, select, transport])
 
   function startReview() {
     cancelExport()
     setMode('review')
     setMessage('')
-    select(original.find(s => !s.accepted) ?? original[0], false)
-    requestAnimationFrame(() => heading.current?.focus())
+    select(original.find(s => !s.accepted) ?? original[0], true, true)
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
   }
 
   function finishReview() {
@@ -94,7 +98,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     setUndo(undefined)
     setMessage('')
     select(ready.find(s => s.candidate_key === selected) ?? ready[0], false)
-    requestAnimationFrame(() => heading.current?.focus())
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
   }
 
   function reload() {
@@ -108,8 +112,18 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     setAttempt(n => n + 1)
   }
 
+  function advance(shot: ReplayShot) {
+    const next = original.find(row => row.shot_number > shot.shot_number && !row.accepted)
+    select(next ?? original.find(row => row.candidate_key !== shot.candidate_key && !row.accepted))
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+  }
+
   async function review(shot: ReplayShot, action: ReplayShotAction, bounds?: ShotBounds) {
     if (saving.current) return
+    if (action === 'accept' && shot.accepted) {
+      advance(shot)
+      return
+    }
     saving.current = true
     setBusy(true)
     setError('')
@@ -118,7 +132,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       const revision = await reviewReplayShot(userId, frameId, shot, action, bounds)
       const updated = { ...shot, revision }
       if (action === 'reject') {
-        setUndo(updated)
+        setUndo({ shot: updated, action: 'restore' })
         setRejectedCount(count => count + 1)
         setShots(rows => rows?.filter(row => row.candidate_key !== shot.candidate_key) ?? [])
         setMessage('Shot rejected.')
@@ -126,27 +140,33 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
         setShots(rows => [...(rows ?? []), updated])
         setRejectedCount(count => Math.max(0, count - 1))
         setUndo(undefined)
-        select(updated, false)
+        select(updated)
         setMessage('Shot restored.')
+      } else if (action === 'unaccept') {
+        const restored = { ...updated, accepted: false }
+        setShots(rows => rows?.map(row => row.candidate_key === shot.candidate_key ? restored : row) ?? [])
+        setUndo(undefined)
+        select(restored)
+        setMessage('Keep undone.')
       } else if (action === 'edit' && bounds) {
         const replay = replayBounds(shot, bounds)
-        setShots(rows => rows?.map(row => row.candidate_key === shot.candidate_key ? {
+        const edited = {
           ...updated, edit_needs_review: false,
           edited_source_start_ms: bounds.start, edited_source_end_ms: bounds.end,
           effective_replay_start_ms: replay.start, effective_replay_end_ms: replay.end,
-        } : row) ?? [])
+        }
+        setShots(rows => rows?.map(row => row.candidate_key === shot.candidate_key ? edited : row) ?? [])
+        setUndo(previous => previous?.shot.candidate_key === shot.candidate_key ? { ...previous, shot: edited } : previous)
         setMode('review')
-        transport.current?.seek(replay.start)
+        transport.current?.seek(replay.start, replay.end, false, replay.start)
         setMessage('Shot boundaries saved.')
       } else if (action === 'accept') {
         setShots(rows => rows?.map(row => row.candidate_key === shot.candidate_key ? { ...updated, accepted: true } : row) ?? [])
+        setUndo({ shot: updated, action: 'unaccept' })
         setMessage('Shot kept.')
       }
-      if (action === 'accept' || action === 'reject') {
-        const later = original.filter(row => row.shot_number > shot.shot_number)
-        select(later[0] ?? original.find(row => row.candidate_key !== shot.candidate_key && !row.accepted), false)
-      }
-      requestAnimationFrame(() => heading.current?.focus())
+      if (action === 'accept' || action === 'reject') advance(shot)
+      else requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The review change could not be confirmed.')
     } finally {
@@ -231,7 +251,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     {mode === 'edit' && current ? <ShotEditor key={current.candidate_key} shot={current} number={number} busy={busy}
       onScrub={ms => transport.current?.seek(ms, undefined, true)} onPreview={bounds => transport.current?.seek(bounds.start, bounds.end)}
       onSave={bounds => void review(current, 'edit', bounds)} onCancel={() => {
-        select(current, false)
+        select(current, true, true)
         setMode('review')
       }} /> : <>
       {!!total && <header className="shot-workspace-heading">
@@ -239,18 +259,24 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
           <h3 ref={heading} tabIndex={-1}>{reviewing ? 'Review shots' : current ? `Shot ${number}` : 'Shots'}</h3>
           <p>{reviewing ? `${reviewed} of ${total} reviewed` : `${ready.length} ready${canReview && outstanding ? ` · ${outstanding} to review` : ''}`}</p>
         </div>
+        {reviewing && <button type="button" className="button button-secondary shot-review-done" disabled={busy} onClick={finishReview}>Done</button>}
         {canReview && !reviewing && !!original.length && <button type="button" className="button button-secondary"
           onClick={startReview}>{outstanding ? 'Review Shots' : 'Edit Shots'}</button>}
       </header>}
 
+      {reviewing && <progress className="shot-review-progress" aria-label="Shot review progress" value={reviewed} max={total || 1} />}
       {current && reviewing && <p className="shot-review-position">
         Candidate {current.shot_number} <span>{current.accepted ? 'Kept' : current.confidence === 'high' ? 'High confidence' : 'Possible shot'}</span>
       </p>}
+      {reviewing && current && <div className="shot-actions shot-review-actions">
+        <button type="button" className="button" disabled={busy} onClick={() => void review(current, 'accept')}>Keep</button>
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => void review(current, 'reject')}>Reject</button>
+      </div>}
       {!!shots?.length && <div className="shot-transport">
         <button type="button" className="button button-secondary" disabled={busy || index <= 0}
           onClick={() => select(playlist[index - 1])}>Previous</button>
         <button type="button" className="button" disabled={!playbackState.ready || !playlist.length}
-          onClick={() => current ? transport.current?.toggle(boundsOf(current)) : select(playlist[0])}>
+          onClick={() => current ? transport.current?.toggle(boundsOf(current), reviewing) : select(playlist[0])}>
           {playbackState.playing ? 'Pause' : 'Play shot'}
         </button>
         <button type="button" className="button button-secondary" disabled={busy || index >= playlist.length - 1}
@@ -258,18 +284,14 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       </div>}
 
       {reviewing ? <>
-        {current && <div className="shot-actions shot-review-actions">
-          <button type="button" className="button" disabled={busy} onClick={() => void review(current, 'accept')}>Keep</button>
-          <button type="button" className="button button-secondary" disabled={busy} onClick={() => void review(current, 'reject')}>Reject</button>
-          <button type="button" className="button button-secondary" disabled={busy || !playbackState.ready}
-            onClick={() => { select(current, false); setMode('edit') }}>Edit Boundaries</button>
+        {current && <div className="shot-review-adjust"><button type="button" className="button button-secondary" disabled={busy || !playbackState.ready}
+            onClick={() => { select(current, false); setMode('edit') }}>Adjust Clip</button>
         </div>}
         {!current && <p>{outstanding ? 'Choose Next to continue reviewing.' : 'All candidates have been reviewed.'}</p>}
         <div className="shot-review-finish">
-          <p role="status">{message || 'Choices are saved as you go.'}</p>
+          <p role="status">{message}</p>
           {undo && <button type="button" className="button button-secondary" disabled={busy}
-            onClick={() => void review(undo, 'restore')}>Undo rejection</button>}
-          <button type="button" className="button button-secondary" disabled={busy} onClick={finishReview}>Save and Finish Review</button>
+            onClick={() => void review(undo.shot, undo.action)}>Undo</button>}
         </div>
       </> : <>
         {!!ready.length && <div className="shot-replay-timeline">

@@ -1,12 +1,13 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
+import { originalView } from './tableFocus'
 
 type Point = { x: number; y: number }
 const initial = { scale: 1, x: 0, y: 0 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (value: number, max: number) => Math.min(max, Math.max(-max, value))
 
-export function useReplayZoom(aspect: number | undefined, navigate: (direction: number) => void, tap: () => void) {
+export function useReplayZoom(aspect: number | undefined, navigate: (direction: number) => void, tap: () => void, base = originalView) {
   const [transform, setTransform] = useState(initial)
   const current = useRef(initial)
   const pointers = useRef(new Map<number, Point>())
@@ -18,8 +19,9 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
     const { clientWidth: width, clientHeight: height } = surface
     const contentWidth = Math.min(width, height * (aspect || width / height))
     const contentHeight = contentWidth / (aspect || width / height)
-    current.current = { scale, x: clamp(x, Math.max(0, (contentWidth * scale - width) / 2)),
-      y: clamp(y, Math.max(0, (contentHeight * scale - height) / 2)) }
+    const effective = base.scale * scale
+    current.current = { scale, x: clamp(base.x + x, Math.max(0, (contentWidth * effective - width) / 2)) - base.x,
+      y: clamp(base.y + y, Math.max(0, (contentHeight * effective - height) / 2)) - base.y }
     setTransform(current.current)
   }
 
@@ -44,7 +46,16 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
     const { scale, x, y } = current.current
     if (other) {
       const change = distance(point, other) / Math.max(1, distance(previous, other))
-      update(Math.max(1, Math.min(4, scale * change)), x, y, event.currentTarget)
+      const next = Math.max(1, Math.min(4 / base.scale, scale * change))
+      if (next === 1) {
+        update(1, 0, 0, event.currentTarget)
+      } else {
+        const rect = event.currentTarget.getBoundingClientRect()
+        const midX = (point.x + other.x) / 2 - rect.left - rect.width / 2
+        const midY = (point.y + other.y) / 2 - rect.top - rect.height / 2
+        const ratio = next / scale
+        update(next, x + (midX - x - base.x) * (1 - ratio), y + (midY - y - base.y) * (1 - ratio), event.currentTarget)
+      }
       moved.current = true
     } else if (scale > 1) {
       const dx = point.x - previous.x, dy = point.y - previous.y
@@ -63,9 +74,11 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
     } else if (Math.hypot(dx, dy) > 12) moved.current = true
   }
 
+  const reset = useCallback(() => { current.current = initial; setTransform(initial) }, [])
+
   return {
     transform, down, move, up,
     click: (keyboard: boolean) => { if (keyboard || (!moved.current && !multi.current)) tap() },
-    reset: () => { current.current = initial; setTransform(initial) },
+    reset,
   }
 }

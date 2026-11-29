@@ -100,3 +100,85 @@ test('a near-expiry unbuffered seek refreshes once and restores the latest pause
   assert.equal(video.currentTime, 18)
   assert.equal(video.paused, true)
 })
+
+test('review loops at saved bounds and manual pause or another seek ends the loop', async t => {
+  const { video, controller } = await start(t)
+  controller.seek(4000, 6000, false, 4000)
+  video.seeked()
+  video.position = 6.03
+  video.emit('timeupdate')
+  assert.equal(video.currentTime, 4)
+  assert.equal(video.paused, false)
+  video.seeked()
+  video.position = 5
+  controller.toggle({ start: 4000, end: 6000 }, true)
+  assert.equal(video.paused, true)
+  controller.toggle({ start: 4000, end: 6000 }, true)
+  assert.equal(video.currentTime, 5)
+  video.seeked()
+  video.position = 6
+  video.emit('timeupdate')
+  assert.equal(video.currentTime, 4)
+  video.seeked()
+  controller.seek(28_000, 30_000, false, 28_000)
+  video.seeked()
+  video.position = 30
+  video.pause()
+  video.emit('ended')
+  assert.equal(video.currentTime, 28)
+  video.seeked()
+  controller.seek(7000, 8000)
+  video.seeked()
+  video.position = 8
+  video.emit('timeupdate')
+  assert.equal(video.paused, true)
+  assert.equal(video.currentTime, 8)
+  assert.deepEqual(video.loads, ['signed-1'])
+})
+
+test('a blocked review autoplay offers manual Play without refreshing the signed URL', async t => {
+  const { video, controller, states } = await start(t)
+  video.play = async () => { throw new DOMException('User gesture required', 'NotAllowedError') }
+  controller.seek(2000, 3000, false, 2000)
+  video.seeked()
+  await tick()
+  assert.match(states.at(-1).message, /Tap Play/)
+  assert.equal(states.at(-1).ready, true)
+  assert.equal(states.at(-1).playing, false)
+  video.play = Video.prototype.play
+  controller.toggle({ start: 2000, end: 3000 }, true)
+  assert.equal(states.at(-1).message, '')
+  assert.equal(states.at(-1).playing, true)
+  assert.deepEqual(video.loads, ['signed-1'])
+})
+
+test('Table Focus maps clockwise quarter-turns, preserves table context and falls back for invalid geometry', async () => {
+  const moduleUrl = async (file, replacements = []) => {
+    let text = await readFile(new URL('../../src/features/replays/' + file, import.meta.url), 'utf8')
+    for (const [from, to] of replacements) text = text.replace(from, to)
+    const { outputText } = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } })
+    return 'data:text/javascript;base64,' + Buffer.from(outputText).toString('base64')
+  }
+  const geometry = await moduleUrl('recordingGeometry.ts')
+  const { tableRegion, focusTransform } = await import(await moduleUrl('tableFocus.ts', [['./recordingGeometry', geometry]]))
+  const calibration = { width: 1280, height: 720, corners: [[240, 196], [1040, 196], [1040, 540], [200, 540]] }
+  const replay = { width: 1706, height: 960, rotation: 0 }
+  const normal = tableRegion(calibration, replay)
+  for (const rotation of [90, 180, 270]) {
+    const rotated = tableRegion(calibration, { ...replay, rotation })
+    const [x, y] = normal[0]
+    const [u, v] = rotated[0]
+    const [a, b] = rotation === 90 ? [1-y, x] : rotation === 180 ? [1-x, 1-y] : [y, 1-x]
+    assert.ok(Math.abs(a-u) < 1e-9 && Math.abs(b-v) < 1e-9)
+  }
+  assert.equal(tableRegion(calibration, { ...replay, width: 960 }), null)
+  assert.equal(tableRegion({ ...calibration, corners: [[20, 20]] }, replay), null)
+  const width = 390, height = 490, aspect = 720/1280
+  const rotated = tableRegion(calibration, { ...replay, rotation: 90 })
+  const { scale, x, y } = focusTransform(rotated, width, height, aspect)
+  assert.ok(scale > 1)
+  for (const [u,v] of rotated) {
+    assert.ok(Math.abs((u-0.5) * height * aspect * scale + x) < width/2)
+    assert.ok(Math.abs((v-0.5) * height * scale + y) < height/2)
+  }
+})

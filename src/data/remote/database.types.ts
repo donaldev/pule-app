@@ -35,7 +35,7 @@ export interface ReplayShot {
   effective_replay_start_ms: number; effective_replay_end_ms: number
   edit_needs_review: boolean
 }
-export type ReplayShotAction = 'accept' | 'reject' | 'restore' | 'edit' | 'reset_bounds'
+export type ReplayShotAction = 'accept' | 'unaccept' | 'reject' | 'restore' | 'edit' | 'reset_bounds'
 export type MyShot = ReplayShot & ReplayMatch & { frame_id: UUID; frame_number: number; opponent: string | null }
 export interface ReplayMatch {
   venue_name: string
@@ -86,6 +86,7 @@ export interface Database {
     }
     Views: Record<string, never>
     Functions: {
+      get_replay_table_calibration: { Args: { p_frame: UUID; p_path: string }; Returns: { corners: number[][]; width: number; height: number } | null }
       get_frame_replay_shot_workspace: { Args: { p_frame: UUID }; Returns: { shots: ReplayShot[]; rejected_count: number } | null }
       set_frame_replay_shot_favourite: {
         Args: { p_frame: UUID; p_path: string; p_candidate: string; p_favourite: boolean }; Returns: boolean

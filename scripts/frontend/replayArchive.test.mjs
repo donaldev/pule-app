@@ -15,6 +15,8 @@ const useRef=initial=>{const h=globalThis.archive,i=h.cursor++;return h.states[i
 const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;const i=h.effectCursor++;h.viewerEffects??=[];const prior=h.viewerEffects[i];if(!prior||deps.some((v,j)=>v!==prior.deps[j])){prior?.cleanup?.();h.viewerEffects[i]={deps,cleanup:fn()}}};
 const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
+const originalView={x:0,y:0,scale:1};
+
 const useReplayZoom=()=>({transform:{scale:1,x:0,y:0}});
 const useImmersiveReplay=()=>({immersive:false, controls:true});
 const createReplayPlayback=(_video,sign,_lifetime,update)=>{

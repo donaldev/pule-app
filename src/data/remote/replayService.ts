@@ -74,6 +74,15 @@ export async function countPublishedReplays(userId: string, sessionIds: string[]
   return counts
 }
 
+export async function getReplayTableCalibration(userId: string, frameId: string, path: string, signal: AbortSignal) {
+  const authorization = await actorAuthorization(userId)
+  const { data, error } = await getSupabase().rpc('get_replay_table_calibration', { p_frame: frameId, p_path: path })
+    .setHeader('Authorization', authorization).retry(false)
+    .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(10_000)]))
+  await actorAuthorization(userId)
+  return error ? null : data
+}
+
 export async function listReplayShots(userId: string, frameId: string, path: string, signal: AbortSignal): Promise<ReplayShot[]> {
   const authorization = await actorAuthorization(userId)
   const { data, error } = await getSupabase().rpc('list_frame_replay_shots', { p_frame: frameId })

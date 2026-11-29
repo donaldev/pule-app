@@ -20,6 +20,9 @@ export function createReplayPlayback(
   let lastPosition = 0
   let wantPlay = false
   let clipEnd: number | undefined
+  let loopStart: number | undefined
+  let playAttempt = 0
+  let autoplayBlocked = ''
   let pending: Intent | undefined
   let renewal: ReturnType<typeof setTimeout>
   let timeout: ReturnType<typeof setTimeout>
@@ -27,7 +30,7 @@ export function createReplayPlayback(
   let frame = 0
 
   const listen = (event: string, callback: () => void) => video.addEventListener(event, callback, { signal: events.signal })
-  const publish = (message = '', error = '') => onState({
+  const publish = (message = autoplayBlocked, error = '') => onState({
     ready: phase === 'ready', playing: phase === 'ready' && !video.paused, message, error,
   })
   const expiring = () => Date.now() >= expiresAt - refreshMargin
@@ -94,9 +97,14 @@ export function createReplayPlayback(
     wantPlay = intent.play
     video.currentTime = Math.max(0, Math.min(intent.seconds, video.duration))
     if (wantPlay) {
-      void video.play().catch(() => {
-        // A source replacement or explicit pause can interrupt play. The
-        // media error event handles actual fetch and decoder failures.
+      const attempt = ++playAttempt
+      const source = generation
+      void video.play().catch(error => {
+        if (attempt === playAttempt && source === generation && error?.name === 'NotAllowedError') {
+          wantPlay = false
+          autoplayBlocked = 'Tap Play to start this shot.'
+          publish()
+        }
       })
     } else video.pause()
   }
@@ -112,7 +120,10 @@ export function createReplayPlayback(
     apply(intent)
   }
 
-  function seek(ms: number, end?: number, scrubbing = false) {
+  function seek(ms: number, end?: number, scrubbing = false, loopFrom?: number) {
+    playAttempt++
+    autoplayBlocked = ''
+    loopStart = loopFrom === undefined ? undefined : loopFrom / 1000
     video.pause()
     wantPlay = false
     clipEnd = end === undefined ? undefined : end / 1000
@@ -130,6 +141,9 @@ export function createReplayPlayback(
   }
 
   function stop() {
+    playAttempt++
+    autoplayBlocked = ''
+    loopStart = undefined
     clearTimeout(scrub)
     scrub = undefined
     wantPlay = false
@@ -139,7 +153,7 @@ export function createReplayPlayback(
     video.pause()
   }
 
-  function toggle(bounds: ShotBounds) {
+  function toggle(bounds: ShotBounds, loop = false) {
     if (!video.paused || pending?.play) {
       wantPlay = false
       if (pending) pending = { ...pending, play: false }
@@ -147,11 +161,16 @@ export function createReplayPlayback(
       return
     }
     const ms = video.currentTime * 1000
-    seek(ms >= bounds.start && ms < bounds.end ? ms : bounds.start, bounds.end)
+    seek(ms >= bounds.start && ms < bounds.end ? ms : bounds.start, bounds.end, false, loop ? bounds.start : undefined)
   }
 
   function finishClip() {
     if (!pending && clipEnd !== undefined && video.currentTime >= clipEnd) {
+      if (loopStart !== undefined) {
+        pending = { seconds: loopStart, play: true }
+        drive()
+        return false
+      }
       const end = clipEnd
       stop()
       video.currentTime = Math.min(video.duration, end)
@@ -183,6 +202,7 @@ export function createReplayPlayback(
   listen('play', () => {
     if (phase !== 'ready' || video.paused) return
     wantPlay = true
+    autoplayBlocked = ''
     if (expiring()) {
       open(snapshot(), 'Refreshing replay…')
       return
@@ -198,7 +218,10 @@ export function createReplayPlayback(
     publish()
   })
   listen('ended', () => {
-    if (phase === 'ready') { wantPlay = false; publish() }
+    if (phase === 'ready' && !pending && loopStart !== undefined && clipEnd !== undefined) {
+      pending = { seconds: loopStart, play: true }
+      drive()
+    } else if (phase === 'ready') { wantPlay = false; publish() }
   })
   listen('timeupdate', () => {
     if (phase === 'ready' && !video.error && !video.seeking) {
