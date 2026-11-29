@@ -22,7 +22,8 @@ STOP_THRESHOLD = 650
 MIN_ACTIVE_SECONDS = 0.13
 SETTLE_SECONDS = 0.60
 LEAD_IN = 2.0
-TAIL = 0.5
+TAIL = 3.5
+EDIT_TAIL = 0.5
 
 
 def analysis_crop(corners, width, height):
@@ -36,6 +37,11 @@ def analysis_crop(corners, width, height):
         raise ValueError('Table crop cannot fit within analysis limits')
     analysis_height = max(1, round(h * (analysis_width / w)))
     return x, y, w, h, analysis_width, analysis_height
+
+
+def padded_bounds(start: float, end: float, duration: float, *, extra_tail: float = 0.0) -> tuple[float, float]:
+    """Keep the same presentation padding for render merging and shot indexing."""
+    return max(0.0, float(start) - LEAD_IN), min(duration, float(end) + TAIL + extra_tail)
 
 
 def select_clips(times: np.ndarray, scores: np.ndarray, duration: float, raw_shots=None) -> list[tuple[float, float]]:
@@ -70,7 +76,7 @@ def select_clips(times: np.ndarray, scores: np.ndarray, duration: float, raw_sho
         raw_shots.extend((float(start), float(stop)) for start, stop in shots)
     clips = []
     for start, stop in shots:
-        a, b = max(0.0, float(start) - LEAD_IN), min(duration, float(stop) + TAIL)
+        a, b = padded_bounds(start, stop, duration, extra_tail=EDIT_TAIL)
         if clips and a <= clips[-1][1]:
             clips[-1] = (clips[-1][0], max(clips[-1][1], b))
         else:

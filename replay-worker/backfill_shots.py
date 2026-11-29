@@ -15,9 +15,13 @@ from uuid import UUID
 import cv2
 import numpy as np
 
-from replay_processor import LEAD_IN, TAIL, detect_clips
+from replay_processor import LEAD_IN, detect_clips
 from replay_worker import MAX_BYTES, SupabaseAPI, prepare_analysis_source, validate_corners, verify_video
 from shot_index import classify, expected_radius, geometry, packet_timing
+
+
+# Historical manifests use the existing presentation bounds within the published segments.
+HISTORICAL_TAIL = 0.5
 
 
 def index_replay(path, job, manifest, work):
@@ -93,7 +97,7 @@ def index_replay(path, job, manifest, work):
             rows.append(dict(candidate_key=f'{start_index}:{stop_index}', shot_number=len(rows) + 1,
                              motion_start_ms=round(start * 1000), motion_end_ms=round(finish * 1000),
                              replay_start_ms=round(max(lo, start - LEAD_IN) * 1000),
-                             replay_end_ms=round(min(hi, finish + TAIL) * 1000),
+                             replay_end_ms=round(min(hi, finish + HISTORICAL_TAIL) * 1000),
                              segment_replay_start_ms=round(lo * 1000), segment_replay_end_ms=round(hi * 1000),
                              confidence='high' if high else 'possible'))
     return rows

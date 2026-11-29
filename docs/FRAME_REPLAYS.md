@@ -1,5 +1,7 @@
 # Frame replays — Phase 1
 
+The [Experience Refinement milestone](EXPERIENCE_REFINEMENT.md) tracks phased replay experience work and verification.
+
 Local implementation only. Database foundation and connected Frame History playback are included. No hosted migration, production Storage operation, commit or deployment was performed.
 
 ## Schema and authorization
@@ -450,8 +452,11 @@ and applies the frozen classifier above. A candidate is stored as `high`
 or `possible`. Possible shots remain available for future review. The index
 uses source frame ordinals and a source SHA-256 to carry decisions across
 rerenders of the same source. A different upload or changed detector
-boundaries can create different candidate identities. The full replay keeps
-the existing detector, padding, render settings, and original-source cleanup.
+boundaries can create different candidate identities. New renders keep the
+two-second lead-in and use a 3.5-second shot tail. The full replay retains
+another half-second after the tail for boundary edits where the source
+contains that footage. Detection, classification, render settings and
+original-source cleanup are unchanged.
 
 The [local migration](../supabase/migrations/202611270001_frame_replay_shots.sql)
 adds private candidate and review tables and uses the existing replay
@@ -473,18 +478,17 @@ original padded bounds are shown and the stored edit is marked for review.
 #### Footage available for boundary edits
 
 After cleanup, a shot can be extended only as far as the contiguous retained
-segment around it. An isolated candidate already uses the whole segment
-created by its lead-in and tail, so it has no extra footage at either edge.
-Candidates within a merged segment may have extra context on either side.
+segment around it. An isolated candidate in a new render can extend into its retained half-second
+handle unless the recording ends first. Candidates within a merged segment
+may have extra context on either side.
 Adjacent rendered segments may be contiguous in playback while separated by
 a gap in source time. Trims and extensions must stay in the same segment.
 The index records those limits and uses the existing replay for playback or
 on-demand exports, so individual shots require no extra stored videos.
 
-Start with those available bounds. If user review shows isolated shots need
-more context, measure the storage cost of adding short, bounded handles to
-the merged segments in the single replay. This would require a separate
-decision about replay padding. Keep current padding and retention for Phase 1.
+Previously published replays and historical backfill use their existing
+retained footage. The [milestone](EXPERIENCE_REFINEMENT.md#phase-1--complete-shot-footage)
+records the measured impact of the longer tail and verification status.
 
 
 ### My Shots and historical replay indexing

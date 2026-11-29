@@ -9,7 +9,7 @@ import subprocess
 import cv2
 import numpy as np
 
-from replay_processor import LEAD_IN, TAIL
+from replay_processor import padded_bounds
 
 MAX_WINDOW_BYTES = 128 * 1024 * 1024
 
@@ -348,8 +348,7 @@ def build_index(source, corners, replay, segments, motion, save_candidates):
             return replay_end if at == len(pts) else finished[at]
 
         for start, end in motion["shots"]:
-            padded_start = max(0.0, start - LEAD_IN)
-            padded_end = min(motion["duration"], end + TAIL)
+            padded_start, padded_end = padded_bounds(start, end, motion["duration"])
             if not clip_start <= padded_start < padded_end <= clip_end:
                 continue
             start_frame = round(start * motion["fps"])

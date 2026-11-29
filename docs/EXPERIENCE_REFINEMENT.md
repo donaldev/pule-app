@@ -9,12 +9,209 @@ durations and empty sample tables in the initial movie metadata.
 
 Acceptance criteria
 
-- Export `.mp4` files with MIME type `video/mp4`, a finalized non-fragmented
+- [x] Export `.mp4` files with MIME type `video/mp4`, a finalized non-fragmented
   movie, populated sample tables and positive movie and track durations.
-- H.264 video and AAC audio where present decode successfully. Preserve the
+- [x] H.264 video and AAC audio where present decode successfully. Preserve the
   saved trim, audio synchronisation, display orientation and framing.
-- Verify both keyframe-aligned and between-keyframe trims, very short clips,
+- [x] Verify both keyframe-aligned and between-keyframe trims, very short clips,
   and silent source footage. Copy compatible packets when the trim permits.
-- On physical Android, confirm that the gallery and share picker display the
+- [ ] On physical Android, confirm that the gallery and share picker display the
   duration and that Google Photos and a messaging app can send the clip to
   another person who can play it.
+
+
+## Milestone tracking
+
+A checked item records completed work. Phase notes distinguish implementation,
+local validation and physical verification. Deferred items are recorded for
+future planning. Work proceeds one phase at a time.
+
+## Phase 1 — Complete shot footage
+
+User feedback: shots rarely start too late but frequently finish too early. Full replays also cut action off prematurely.
+
+- [x] Inspect existing detection, padding and segment merging.
+- [x] Preserve existing starting padding.
+- [x] Initially increase ending padding by approximately three seconds for both individual shots and generated full replay segments.
+- [x] Evaluate further extension where continued ball motion is reliably detected.
+- [x] Retain additional footage for manual boundary editing.
+- [x] Preserve accurate source-to-replay timestamp mapping.
+- [x] Prevent clips crossing discontinuous replay segments.
+- [x] Preserve existing shot classification logic.
+- [x] Validate shot completeness against representative local footage.
+- [x] Measure changes in replay duration, storage size and processing time.
+- [x] Ensure existing storage and processing limits remain respected.
+- [x] Historical replays can only be extended within retained footage.
+
+### Phase 1 verification
+
+New replays keep the two-second lead-in. The default shot tail increases
+from 0.5 to 3.5 seconds. The rendered segment keeps up to another 0.5 seconds
+for manual extension. Nearby padded shots still merge into one continuous
+segment. All ranges stay inside the source and the rendered segment.
+
+Local end-to-end worker measurements on two existing fixtures are shown
+below. Storage is in decimal MB. Elapsed times are single runs on this Mac.
+
+| Fixture | Replay length | Output size | Worker time | Rendered segments |
+| --- | ---: | ---: | ---: | ---: |
+| 35-second sample | 22.82 → 33.22 s | 1.31 → 1.87 MB | 9.31 → 12.17 s | 3 → 3 |
+| 311-second complete frame | 200.78 → 260.04 s | 15.90 → 21.23 MB | 157.63 → 162.71 s | 20 → 16 |
+
+The new renders decoded successfully and remained within existing limits.
+All 44 candidate identities, motion timestamps, start bounds and confidence
+classifications matched the baseline. Forty-three shots gained at least
+2.22 seconds. The remaining shot reached the source’s end already.
+Forty-one shots had at least 0.5 seconds of extension room. The historical
+fixture produced identical bounds and classifications before and after.
+
+Tail samples showed settling footage and some intervening player movement
+and cue preparation. The motion detector responds to table activity, and
+the frozen vacancy classifier checks for evidence of movement during a
+candidate. The existing signals do not reliably identify a ball that is
+still rolling beyond the new tail. Phase 1 uses fixed padding.
+
+- [x] Implement fixed longer tails and retained edit handles for new replays.
+- [x] Validate local replay output, indexed intervals, edit handles and historical behaviour.
+- [ ] Verify shot completeness and editing on a physical Android device.
+- [ ] Revisit adaptive extension when reliable continued ball-motion evidence is available.
+
+## Phase 2 — Immersive review and Table Focus
+
+- [ ] Dedicated immersive review experience with substantially larger video.
+- [ ] Maximise available screen space for footage.
+- [ ] Automatically play and continuously loop each candidate.
+- [ ] Automatically advance and play the next candidate after Keep or Reject.
+- [ ] Resume at the next unreviewed candidate.
+- [ ] Visual review progress bar.
+- [ ] Immediate undo.
+- [ ] Compact secondary previous/next controls and swipe navigation.
+- [ ] Simplified Keep, Reject and Adjust Clip actions.
+- [ ] Replace Save and Finish Review with Done because decisions already persist.
+- [ ] Handle mobile autoplay restrictions gracefully.
+- [ ] Introduce Table Focus using stored table calibration to centre and magnify the playing area.
+- [ ] Retain sufficient surrounding context to see cue action.
+- [ ] Provide Original view toggle.
+- [ ] Preserve manual pinch zoom, pan and reset.
+- [ ] Keep zoom purely visual, without modifying stored videos or exports.
+- [ ] Gracefully handle missing or invalid calibration.
+
+## Phase 3 — Premium playback experience
+
+- [ ] Separate shot gallery browsing from immersive playback.
+- [ ] Compact familiar media icons instead of oversized text buttons.
+- [ ] Translucent fullscreen controls with subtle gradients.
+- [ ] Automatically hide controls during playback.
+- [ ] One integrated timeline rather than duplicate marker rows.
+- [ ] Clear shot position indicator, e.g. Shot 7 of 25.
+- [ ] Continuous chronological playback.
+- [ ] Optional individual shot looping.
+- [ ] Add 0.5x slow-motion playback.
+- [ ] Smooth transitions without unnecessary player reloads or black flashes.
+- [ ] Preserve playback state during rotation and fullscreen changes.
+- [ ] Optimise landscape viewing.
+- [ ] Highlight active thumbnails with a brass border.
+- [ ] Automatically scroll active thumbnails into view.
+- [ ] Compact favourite and download icons.
+- [ ] Overflow menu for secondary actions.
+- [ ] Human-readable playback timestamps with precise times retained for boundary editing.
+- [ ] Clearly distinguish watchable shots from candidates awaiting review.
+- [ ] Keep confidence classifications within review rather than dominating finished viewing.
+
+## Phase 4 — Shot discoverability
+
+- [ ] Establish a consistent target icon representing Pule Shots.
+- [ ] Display target indicators on indexed replays in Match History and My Replays.
+- [ ] Display actual watchable shot counts and review availability.
+- [ ] Target action opens Shots directly.
+- [ ] Replay action opens Full Replay.
+- [ ] Simplify match replay rows.
+- [ ] Remove duplicated frame numbers.
+- [ ] Reduce excessive nested containers.
+- [ ] Do not display unnecessary missing-index warnings for older replays.
+- [ ] Use actual metadata rather than hardcoded counts.
+
+## Phase 5 — Account and My Shots redesign
+
+### Account
+- [ ] Redesign around the existing linked sporting player identity rather than authentication details.
+- [ ] Player identity header with appropriate avatar or initials.
+- [ ] Attractive personal collection cards for My Replays and My Shots.
+- [ ] Separate player invitations from authentication settings.
+- [ ] Organise sign-in and security settings.
+- [ ] Organise advanced settings.
+- [ ] Reduce sign-out prominence.
+- [ ] Improve spacing and information hierarchy.
+- [ ] Preserve all existing account functionality and permissions.
+
+### My Shots
+- [ ] Personal collection presentation rather than a basic video folder.
+- [ ] Saved shot count.
+- [ ] Newest-first sorting.
+- [ ] Thumbnail duration overlays.
+- [ ] Visible play indicators.
+- [ ] Frame numbers and useful match metadata.
+- [ ] Improved thumbnail composition.
+- [ ] Reuse the shared immersive player.
+- [ ] Preserve favourite and download functionality.
+
+## Phase 6 — Visual and interaction polish
+
+Reinforce the premium traditional pool hall aesthetic.
+
+Compare the suggested reference palette with the existing design tokens.
+- [ ] Evaluate deep charcoal (#0E1510) against existing design tokens.
+- [ ] Evaluate felt green (#14372A) against existing design tokens.
+- [ ] Evaluate brass (#C5A36A) against existing design tokens.
+- [ ] Evaluate warm ivory (#F2EBDD) against existing design tokens.
+- [ ] Evaluate walnut (#4A3426) against existing design tokens.
+- [ ] Evaluate muted sage (#A5B3A7) against existing design tokens.
+
+### Requirements
+- [ ] Remove inappropriate bright lime-green accents.
+- [ ] Brass primary actions.
+- [ ] Subtle secondary controls.
+- [ ] Muted destructive action styling.
+- [ ] Reduce excessive walnut surfaces.
+- [ ] Flatter layouts with fewer nested containers.
+- [ ] Consistent typography, spacing and corner radii.
+- [ ] Consistent button hierarchy.
+- [ ] Accessible contrast and touch targets.
+- [ ] Subtle favourite animation.
+- [ ] Haptic feedback where supported.
+- [ ] Stable thumbnail loading placeholders without layout shifts.
+- [ ] Clear download progress and completion feedback.
+- [ ] Preserve gallery scroll position.
+- [ ] Preserve review progress.
+- [ ] Smooth, predictable zoom and navigation gestures.
+
+## Deferred future ideas
+
+These ideas are outside the current milestone implementation.
+- [ ] Custom favourite shot names.
+- [ ] Social sharing features.
+- [ ] Richer player profiles.
+- [ ] Match highlights.
+- [ ] Pule Vision and trained ball detection models.
+- [ ] Advanced shot statistics.
+- [ ] Remaining historical replay backfill research.
+
+## Release safeguards
+
+- [x] Preserve published replay videos.
+- [x] Preserve saved shot boundaries and historical records.
+- [x] Preserve review decisions.
+- [x] Preserve favourites.
+- [x] Preserve replay permissions.
+- [x] Preserve signed URL playback recovery.
+- [x] Preserve the non-fragmented MP4 exporter from `4a6f09c`.
+- [ ] Keep the Android export blocker open through physical gallery verification.
+- [ ] Keep the Android export blocker open through physical messaging verification.
+- [x] Leave existing production replays in place without regeneration.
+
+- [x] Run focused local checks for each implemented phase.
+- [x] Record local validation and physical verification separately.
+- [x] Commit Phase 1 locally.
+- [x] Keep Phase 1 off the remote branch pending review.
+- [x] Keep Phase 1 out of production pending review.
+- [x] Leave hosted migrations untouched.

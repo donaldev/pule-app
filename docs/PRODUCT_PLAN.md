@@ -391,6 +391,8 @@ The technical architecture is approved in principle. Review the expanded experie
 
 ### Pule Shots
 
+Follow the [Experience Refinement milestone](EXPERIENCE_REFINEMENT.md) for the phased replay, review, discovery and account improvements.
+
 Classify the existing replay candidates using the frozen vacancy and LAB
 detector. Automatically include high-confidence shots and keep lower-confidence
 candidates available for optional manual review. Let users accept, reject, and
