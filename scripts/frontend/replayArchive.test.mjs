@@ -15,6 +15,8 @@ const useRef=initial=>{const h=globalThis.archive,i=h.cursor++;return h.states[i
 const useEffect=(fn,deps)=>{const h=globalThis.archive;if(!h.inViewer)return;const i=h.effectCursor++;h.viewerEffects??=[];const prior=h.viewerEffects[i];if(!prior||deps.some((v,j)=>v!==prior.deps[j])){prior?.cleanup?.();h.viewerEffects[i]={deps,cleanup:fn()}}};
 const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
+const getReplayTableCalibration=async()=>null;
+const ReplayControls='ReplayControls',ReplayOptions='ReplayOptions';
 const originalView={x:0,y:0,scale:1};
 
 const useReplayZoom=()=>({transform:{scale:1,x:0,y:0}});
@@ -31,7 +33,7 @@ const compiled = ts.transpileModule(prelude + source, { compilerOptions: { targe
 const { FrameReplays, ReplayViewer } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'))
 const frame = n => ({ id: `frame-${n}`, group_id: 'group', frame_number: n, status: 'completed', detail_eligible: true, participants: [{ player_id: 'player' }], elapsed_ms: 74000 })
 const replay = n => ({ frame_id: `frame-${n}`, group_id: 'group', session_id: 'session', storage_path: `session/frame-${n}.mp4` })
-const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === 'object' ? [tree, ...tree.children.flatMap(nodes)] : []
+const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) : tree && typeof tree === 'object' ? [tree, ...tree.children.flatMap(nodes), ...nodes(tree.props.actions)] : []
 const find = (tree, predicate) => nodes(tree).find(predicate)
 const button = (tree, label) => find(tree, n => n.type === 'button' && nodes(n).some(child => child.children.includes(label)))
 const tick = () => new Promise(resolve => setImmediate(resolve))
@@ -70,7 +72,7 @@ test('replay opens full-screen with the exact source and preserves deletion auth
  const render=setup([replay(1)]);let tree=render()
  button(tree,'Watch replay').props.onClick();render();await tick();tree=render()
  assert.deepEqual(archive.signed,[['account','session/frame-1.mp4']])
- let video=find(tree,n=>n.type==='video');assert.equal(video.props.controls,true);assert.equal(video.props.playsInline,true)
+ let video=find(tree,n=>n.type==='video');assert.ok(find(tree,n=>n.type==='ReplayControls'));assert.equal(video.props.playsInline,true)
  assert.equal(find(tree,n=>n.type==='Modal'&&n.props.title==='Frame 1 replay').props.fullScreen,true)
  button(tree,'Delete Replay').props.onClick();tree=render();assert.equal(archive.removed.length,0)
  button(tree,'Keep replay').props.onClick();tree=render();assert.equal(find(tree,n=>n.type==='Modal'&&n.props.title.startsWith('Delete replay')),undefined)

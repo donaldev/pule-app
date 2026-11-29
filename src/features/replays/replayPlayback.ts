@@ -20,6 +20,7 @@ export function createReplayPlayback(
   let lastPosition = 0
   let wantPlay = false
   let clipEnd: number | undefined
+  let advance: (() => void) | undefined
   let loopStart: number | undefined
   let playAttempt = 0
   let autoplayBlocked = ''
@@ -120,12 +121,12 @@ export function createReplayPlayback(
     apply(intent)
   }
 
-  function seek(ms: number, end?: number, scrubbing = false, loopFrom?: number) {
+  function seek(ms: number, end?: number, scrubbing = false, loopFrom?: number, onComplete?: () => void) {
+    advance = onComplete
     playAttempt++
     autoplayBlocked = ''
     loopStart = loopFrom === undefined ? undefined : loopFrom / 1000
-    video.pause()
-    wantPlay = false
+    if (end === undefined) video.pause()
     clipEnd = end === undefined ? undefined : end / 1000
     pending = { seconds: ms / 1000, play: end !== undefined }
     if (scrubbing) {
@@ -144,6 +145,7 @@ export function createReplayPlayback(
     playAttempt++
     autoplayBlocked = ''
     loopStart = undefined
+    advance = undefined
     clearTimeout(scrub)
     scrub = undefined
     wantPlay = false
@@ -153,7 +155,7 @@ export function createReplayPlayback(
     video.pause()
   }
 
-  function toggle(bounds: ShotBounds, loop = false) {
+  function toggle(bounds: ShotBounds, loop = false, onComplete?: () => void) {
     if (!video.paused || pending?.play) {
       wantPlay = false
       if (pending) pending = { ...pending, play: false }
@@ -161,22 +163,38 @@ export function createReplayPlayback(
       return
     }
     const ms = video.currentTime * 1000
-    seek(ms >= bounds.start && ms < bounds.end ? ms : bounds.start, bounds.end, false, loop ? bounds.start : undefined)
+    seek(ms >= bounds.start && ms < bounds.end ? ms : bounds.start, bounds.end, false, loop ? bounds.start : undefined, onComplete)
+  }
+
+  function completeClip() {
+    if (loopStart !== undefined) {
+      pending = { seconds: loopStart, play: true }
+      drive()
+      return false
+    }
+    const next = advance
+    const end = clipEnd!
+    if (next) {
+      advance = undefined
+      next()
+      return false
+    } else {
+      stop()
+      if (video.currentTime !== Math.min(video.duration, end)) video.currentTime = Math.min(video.duration, end)
+    }
+    return true
   }
 
   function finishClip() {
-    if (!pending && clipEnd !== undefined && video.currentTime >= clipEnd) {
-      if (loopStart !== undefined) {
-        pending = { seconds: loopStart, play: true }
-        drive()
-        return false
-      }
-      const end = clipEnd
-      stop()
-      video.currentTime = Math.min(video.duration, end)
-      return true
-    }
-    return false
+    return !pending && clipEnd !== undefined && video.currentTime >= clipEnd && completeClip()
+  }
+
+  function scrubPlayback(ms: number) {
+    pending = { seconds: ms / 1000, play: pending?.play ?? wantPlay }
+    scrub ??= setTimeout(() => {
+      scrub = undefined
+      drive()
+    }, 80)
   }
 
   function checkBoundary() {
@@ -218,10 +236,8 @@ export function createReplayPlayback(
     publish()
   })
   listen('ended', () => {
-    if (phase === 'ready' && !pending && loopStart !== undefined && clipEnd !== undefined) {
-      pending = { seconds: loopStart, play: true }
-      drive()
-    } else if (phase === 'ready') { wantPlay = false; publish() }
+    if (phase === 'ready' && !pending && clipEnd !== undefined) completeClip()
+    else if (phase === 'ready') { wantPlay = false; publish() }
   })
   listen('timeupdate', () => {
     if (phase === 'ready' && !video.error && !video.seeking) {
@@ -248,6 +264,8 @@ export function createReplayPlayback(
     seek,
     stop,
     toggle,
+    scrubPlayback,
+    setLoop: (ms?: number) => { loopStart = ms === undefined ? undefined : ms / 1000 },
     retry: () => {
       automaticRecoveryUsed = false
       open(snapshot(), 'Reconnecting replay…')

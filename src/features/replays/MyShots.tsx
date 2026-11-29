@@ -5,6 +5,7 @@ import { listMyShots, signFrameReplay } from '../../data/remote/replayService'
 import type { MyShot } from '../../data/remote/database.types'
 import { displayDate } from '../results/presentation'
 import { ReplayViewer } from './ReplayViewer'
+import { playbackTime } from './shotTimeline'
 
 const keyOf = (shot: MyShot) => `${shot.frame_id}:${shot.candidate_key}`
 let thumbnailWork = Promise.resolve()
@@ -42,6 +43,16 @@ export function MyShots({ userId }: { userId: string }) {
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [playing, setPlaying] = useState<string>()
+  const [selected, setSelected] = useState<string>()
+  const gallery = useRef<HTMLUListElement>(null)
+  function play(key: string | undefined) {
+    setSelected(key)
+    setPlaying(key)
+  }
+  useEffect(() => {
+    if (!playing && selected) gallery.current?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [playing, selected])
   useEffect(() => {
     const controller = new AbortController()
     listMyShots(userId, controller.signal).then(rows => {
@@ -54,7 +65,7 @@ export function MyShots({ userId }: { userId: string }) {
   const current = shots?.[index]
   function navigate(direction: number) {
     const next = shots?.[index + direction]
-    if (next) setPlaying(keyOf(next))
+    if (next) play(keyOf(next))
   }
 
   return <section className="narrow-page my-replays my-shots">
@@ -66,12 +77,12 @@ export function MyShots({ userId }: { userId: string }) {
         onClick={() => { setError(false); setAttempt(n => n + 1) }}>Try again</button>
     </div>}
     {shots?.length === 0 && <p className="my-replays-empty">Favourite a shot from any replay to save it here.</p>}
-    {!!shots?.length && <ul className="shot-collection">
+    {!!shots?.length && <ul className="shot-collection" ref={gallery}>
       {shots.map(shot => <li key={keyOf(shot)}>
-        <button type="button" onClick={() => setPlaying(keyOf(shot))}>
+        <button type="button" aria-pressed={selected === keyOf(shot)} onClick={() => play(keyOf(shot))}>
           <FavouriteThumbnail userId={userId} shot={shot} />
           <span className="shot-tile-label"><strong>{shot.opponent ? `vs ${shot.opponent}` : `Frame ${shot.frame_number}`}</strong>
-            <small>{((shot.effective_replay_end_ms - shot.effective_replay_start_ms) / 1000).toFixed(1)}s</small></span>
+            <small>{playbackTime(shot.effective_replay_end_ms - shot.effective_replay_start_ms)}</small></span>
           <span className="my-shot-context">{shot.venue_name} · {displayDate(shot.occurred_on)}</span>
         </button>
       </li>)}
@@ -82,7 +93,7 @@ export function MyShots({ userId }: { userId: string }) {
         const rest = shots.filter(shot => keyOf(shot) !== keyOf(current))
         const next = rest[Math.min(index, rest.length - 1)]
         setShots(rest)
-        setPlaying(next ? keyOf(next) : undefined)
+        play(next ? keyOf(next) : undefined)
       } }} />}
   </section>
 }

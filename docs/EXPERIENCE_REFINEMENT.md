@@ -109,25 +109,33 @@ review opens with original framing. The zoom only affects the player.
 
 ## Phase 3 — Premium playback experience
 
-- [ ] Separate shot gallery browsing from immersive playback.
-- [ ] Compact familiar media icons instead of oversized text buttons.
-- [ ] Translucent fullscreen controls with subtle gradients.
-- [ ] Automatically hide controls during playback.
-- [ ] One integrated timeline rather than duplicate marker rows.
-- [ ] Clear shot position indicator, e.g. Shot 7 of 25.
-- [ ] Continuous chronological playback.
-- [ ] Optional individual shot looping.
-- [ ] Add 0.5x slow-motion playback.
-- [ ] Smooth transitions without unnecessary player reloads or black flashes.
-- [ ] Preserve playback state during rotation and fullscreen changes.
-- [ ] Optimise landscape viewing.
-- [ ] Highlight active thumbnails with a brass border.
-- [ ] Automatically scroll active thumbnails into view.
-- [ ] Compact favourite and download icons.
-- [ ] Overflow menu for secondary actions.
-- [ ] Human-readable playback timestamps with precise times retained for boundary editing.
-- [ ] Clearly distinguish watchable shots from candidates awaiting review.
-- [ ] Keep confidence classifications within review rather than dominating finished viewing.
+- [x] Separate shot gallery browsing from immersive playback.
+- [x] Compact familiar media icons instead of oversized text buttons.
+- [x] Translucent fullscreen controls with subtle gradients.
+- [x] Automatically hide controls during playback.
+- [x] One integrated timeline rather than duplicate marker rows.
+- [x] Clear shot position indicator, e.g. Shot 7 of 25.
+- [x] Continuous chronological playback.
+- [x] Optional individual shot looping.
+- [x] Add 0.5x slow-motion playback.
+- [x] Smooth transitions without unnecessary player reloads or black flashes.
+- [x] Preserve playback state during rotation and fullscreen changes.
+- [x] Optimise landscape viewing.
+- [x] Highlight active thumbnails with a brass border.
+- [x] Automatically scroll active thumbnails into view.
+- [x] Compact favourite and download icons.
+- [x] Overflow menu for secondary actions.
+- [x] Human-readable playback timestamps with precise times retained for boundary editing.
+- [x] Clearly distinguish watchable shots from candidates awaiting review.
+- [x] Keep confidence classifications within review rather than dominating finished viewing.
+
+Finished playback and My Shots share a single video surface, timeline and
+playback options. The replay gallery retains the active thumbnail when
+returning from playback. Continuous playback follows the displayed order.
+Table Focus uses the stored calibration. Zoom and playback speed affect
+only viewing, and the boundary editor retains millisecond precision.
+
+- [ ] Verify Phase 3 playback, rotation, zoom and downloads on physical Android.
 
 ## Phase 4 — Shot discoverability
 

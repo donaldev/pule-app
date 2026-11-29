@@ -182,3 +182,35 @@ test('Table Focus maps clockwise quarter-turns, preserves table context and fall
     assert.ok(Math.abs((v-0.5) * height * scale + y) < height/2)
   }
 })
+
+test('bounded playback advances continuously on the same source and respects a changed loop preference', async t => {
+  const { video, controller } = await start(t)
+  let transitions = 0
+  controller.seek(1000, 3000, false, undefined, () => {
+    transitions++
+    controller.seek(5000, 7000)
+  })
+  video.seeked()
+  video.position = 3
+  video.emit('timeupdate')
+  assert.equal(transitions, 1)
+  assert.equal(video.currentTime, 5)
+  assert.equal(video.paused, false)
+  video.seeked()
+  controller.setLoop(5000)
+  controller.scrubPlayback(6500)
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.equal(video.currentTime, 6.5)
+  assert.equal(video.paused, false)
+  video.seeked()
+  video.position = 7
+  video.emit('timeupdate')
+  assert.equal(video.currentTime, 5)
+  video.seeked()
+  controller.setLoop()
+  video.position = 7
+  video.emit('timeupdate')
+  assert.equal(video.paused, true)
+  assert.equal(video.currentTime, 7)
+  assert.deepEqual(video.loads, ['signed-1'])
+})

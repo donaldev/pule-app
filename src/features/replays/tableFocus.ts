@@ -17,14 +17,14 @@ export function tableRegion(calibration: Calibration, replay: RecordingGeometry)
   })
 }
 
-export function focusTransform(points: Point[], width: number, height: number, aspect: number) {
+export function focusTransform(points: Point[], width: number, height: number, aspect: number, context = 1.4) {
   const videoWidth = Math.min(width, height * aspect)
   const videoHeight = videoWidth / aspect
   const xs = points.map(([x]) => x), ys = points.map(([, y]) => y)
   const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys)
-  // Keep roughly 20% of the table span on each side for the cue and player approach.
-  const scale = Math.max(1, Math.min(3, width / ((right - left) * videoWidth * 1.4),
-    height / ((bottom - top) * videoHeight * 1.4)))
+  // Leave room around the table for the cue and player approach.
+  const scale = Math.max(1, Math.min(3, width / ((right - left) * videoWidth * context),
+    height / ((bottom - top) * videoHeight * context)))
   const centre = (position: number, source: number, viewport: number) => {
     const limit = Math.max(0, (source * scale - viewport) / 2)
     return Math.max(-limit, Math.min(limit, (0.5 - position) * source * scale))

@@ -4,7 +4,7 @@ import { Modal } from '../../components/ui/Primitives'
 import type { MyShot, ReplayMatch } from '../../data/remote/database.types'
 import { removeFrameReplay } from '../../data/remote/recordingService'
 import { downloadFrameReplay, getReplayTableCalibration, replayPlaybackLinkSeconds, setReplayShotFavourite, signFrameReplay } from '../../data/remote/replayService'
-import { ImmersiveTransport } from './ImmersiveTransport'
+import { ReplayControls, ReplayOptions } from './ReplayControls'
 import { useReplayZoom } from './useReplayZoom'
 import { focusTransform, originalView, readReplayGeometry, tableRegion } from './tableFocus'
 import type { Point } from './recordingGeometry'
@@ -58,6 +58,11 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   collection?: { shot: MyShot; index: number; count: number; navigate: (direction: number) => void; removed: () => void }
 }) {
   const [showShots, setShowShots] = useState(false)
+  const [playingShots, setPlayingShots] = useState(false)
+  const [loop, setLoop] = useState(false)
+  const [slow, setSlow] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [tableFocus, setTableFocus] = useState(false)
   const [openedShots, setOpenedShots] = useState(false)
   const [playback, setPlayback] = useState<PlaybackState>({ ready: false, playing: false, message: 'Opening replay…', error: '' })
   const transport = useRef<ReturnType<typeof createReplayPlayback> | null>(null)
@@ -70,16 +75,17 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   const swipe = useRef<((direction: number) => void) | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const fullscreenButton = useRef<HTMLButtonElement>(null)
-  const { immersive, controls, toggle: toggleFullscreen, reveal, tap } = useImmersiveReplay(playback.playing, stage, fullscreenButton)
+  const { immersive, controls, toggle: toggleFullscreen, reveal } = useImmersiveReplay(playback.playing && !reviewing, stage, fullscreenButton)
   const isReview = showShots && reviewing
+  const gallery = showShots && !isReview && !playingShots
   const tablePoints = region?.path === replay.storage_path ? region.points : null
-  const base = isReview && tablePoints && !original && aspect && viewport.width && viewport.height
-    ? focusTransform(tablePoints, viewport.width, viewport.height, aspect) : originalView
+  const base = tablePoints && (isReview ? !original : tableFocus) && aspect && viewport.width && viewport.height
+    ? focusTransform(tablePoints, viewport.width, viewport.height, aspect, isReview ? 1.4 : 1.18) : originalView
   const { transform, down, move, up, click, reset } = useReplayZoom(aspect, direction => {
     if (collection) navigateCollection(direction)
     else if (showShots) swipe.current?.(direction)
     reveal()
-  }, isReview ? () => swipe.current?.(0) : tap, base)
+  }, isReview ? () => swipe.current?.(0) : reveal, base, viewport)
   const [collectionBusy, setCollectionBusy] = useState(false)
   const [collectionError, setCollectionError] = useState('')
   const exportRequest = useRef<AbortController>(null)
@@ -97,7 +103,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   const sign = useCallback(() => signFrameReplay(userId, { storage_path: path }), [userId, path])
 
   useEffect(() => {
-    if (!isReview || region?.path === path) return
+    if (gallery || region?.path === path) return
     const abort = new AbortController()
     void getReplayTableCalibration(userId, replay.frame_id, path, abort.signal).then(async calibration => {
       if (!calibration) return null
@@ -107,19 +113,19 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
       if (!abort.signal.aborted) setRegion({ path, points })
     })
     return () => abort.abort()
-  }, [isReview, path, region?.path, replay.frame_id, sign, userId])
+  }, [gallery, path, region?.path, replay.frame_id, sign, userId])
 
   useEffect(() => {
-    if (!isReview || !stage.current) return
+    if (!stage.current) return
     const observer = new ResizeObserver(([entry]) => setViewport({
       width: entry.contentRect.width, height: entry.contentRect.height,
     }))
     observer.observe(stage.current)
     return () => observer.disconnect()
-  }, [isReview])
+  }, [])
 
   const reviewMode = useCallback((value: boolean) => {
-    reset()
+    if (value) { reset(); setPlayingShots(false) }
     setReviewing(value)
   }, [reset])
 
@@ -134,9 +140,31 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
     }
   }, [sign])
 
+  const collectionNavigation = useRef<(() => void) | undefined>(undefined)
   useEffect(() => {
-    if (collectionStart !== undefined) transport.current?.seek(collectionStart, collectionEnd)
+    collectionNavigation.current = collection && collection.index < collection.count - 1
+      ? () => collection.navigate(1) : undefined
+  }, [collection])
+  const advanceCollection = collection && collection.index < collection.count - 1
+    ? () => collectionNavigation.current?.() : undefined
+
+  useEffect(() => {
+    if (collectionStart !== undefined) {
+      const next = collectionNavigation.current ? () => collectionNavigation.current?.() : undefined
+      transport.current?.seek(collectionStart, collectionEnd, false, undefined, next)
+    }
   }, [collectionStart, collectionEnd, collectionKey, sign])
+  useEffect(() => {
+    if (collectionStart !== undefined) transport.current?.setLoop(loop ? collectionStart : undefined)
+  }, [collectionStart, collectionEnd, collectionKey, sign, loop])
+  useEffect(() => {
+    const element = video.current
+    if (element) {
+      const rate = slow && !isReview ? 0.5 : 1
+      element.defaultPlaybackRate = rate
+      element.playbackRate = rate
+    }
+  }, [slow, isReview, sign])
   useEffect(() => () => exportRequest.current?.abort(), [])
 
   async function collectionAction(remove: boolean) {
@@ -163,29 +191,46 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   }
 
   function navigateCollection(direction: number) {
-    if (!collectionBusy) { reset(); setCollectionError(''); collection?.navigate(direction) }
+    if (!collectionBusy) { setCollectionError(''); collection?.navigate(direction) }
   }
 
-  const collectionControls = collection && <div className="replay-overlay-content">
-    <label className="shot-range"><span>Shot timeline</span>
-      <input type="range" min={collectionStart} max={collectionEnd}
-        value={Math.min(collectionEnd!, Math.max(collectionStart!, position))}
-        disabled={!playback.ready} onChange={e => transport.current?.seek(e.currentTarget.valueAsNumber, undefined, true)} />
-    </label>
-    <ImmersiveTransport position={`Shot ${collection.index + 1} of ${collection.count}`} playing={playback.playing}
-      ready={playback.ready} previous={collection.index > 0 && !collectionBusy ? () => navigateCollection(-1) : undefined}
-      next={collection.index + 1 < collection.count && !collectionBusy ? () => navigateCollection(1) : undefined}
-      toggle={() => transport.current?.toggle({ start: collectionStart!, end: collectionEnd! })}
-      replay={() => transport.current?.seek(collectionStart!, collectionEnd)} />
-    <div className="shot-actions">
-      <button type="button" className="button button-secondary" disabled={collectionBusy} onClick={() => void collectionAction(false)}>
-        <Icon name="download" size={16} />Download shot
-      </button>
-      <button type="button" className="button button-secondary" disabled={collectionBusy} onClick={() => void collectionAction(true)}>Remove favourite</button>
-    </div>
-    {collectionBusy && <p role="status">Saving…</p>}
-    {collectionError && <p role="alert">{collectionError}</p>}
-  </div>
+  const options = <>
+    <button type="button" aria-pressed={muted} onClick={() => setMuted(value => !value)}>Mute audio</button>
+    <button type="button" aria-pressed={slow} onClick={() => setSlow(value => !value)}>0.5× speed</button>
+    {(collection || playingShots) && <button type="button" aria-pressed={loop} onClick={() => setLoop(value => !value)}>Loop shot</button>}
+    {tablePoints && <button type="button" onClick={() => {
+      reset()
+      setTableFocus(value => !value)
+    }}>{tableFocus ? 'Original view' : 'Table Focus'}</button>}
+    {transform.scale > 1 && <button type="button" onClick={reset}>Reset zoom</button>}
+  </>
+  const collectionBounds = collection && { start: collectionStart!, end: collectionEnd! }
+  const collectionControls = collection && collectionBounds && <ReplayControls
+    min={collectionBounds.start} max={collectionBounds.end} position={position}
+    positionLabel={`Shot ${collection.index + 1} of ${collection.count}`} playing={playback.playing} ready={playback.ready}
+    seek={ms => transport.current?.scrubPlayback(Math.min(ms, collectionBounds.end - 1))}
+    previous={collection.index > 0 ? () => navigateCollection(-1) : undefined}
+    next={collection.index + 1 < collection.count ? () => navigateCollection(1) : undefined}
+    toggle={() => transport.current?.toggle(collectionBounds, loop, advanceCollection)}
+    replay={() => transport.current?.seek(collectionBounds.start, collectionBounds.end, false, loop ? collectionBounds.start : undefined, advanceCollection)}
+    actions={<>
+      <button type="button" className="replay-media-icon replay-favourite" aria-pressed="true" aria-label="Remove favourite"
+        disabled={collectionBusy} onClick={() => void collectionAction(true)}><Icon name="heart" /></button>
+      <button type="button" className="replay-media-icon" aria-label="Download shot"
+        disabled={collectionBusy} onClick={() => void collectionAction(false)}><Icon name="download" /></button>
+      <ReplayOptions><button type="button" className="replay-small-restart" onClick={() =>
+        transport.current?.seek(collectionBounds.start, collectionBounds.end, false, loop ? collectionBounds.start : undefined, advanceCollection)
+      }>Replay shot</button>{options}</ReplayOptions>
+    </>}
+    status={<>{collectionBusy && <p role="status">Saving…</p>}{collectionError && <p role="alert">{collectionError}</p>}</>} />
+
+  function openGallery() {
+    if (immersive) void toggleFullscreen()
+    transport.current?.stop()
+    setPlayingShots(false)
+    requestAnimationFrame(() => stage.current?.closest('.replay-player')
+      ?.querySelector<HTMLButtonElement>('.shot-collection [aria-pressed="true"]')?.focus({ preventScroll: true }))
+  }
 
   function close() {
     if (immersive) { void toggleFullscreen(); return }
@@ -208,32 +253,33 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   }
 
   return <>
-    <Modal title={`Frame ${replay.frame_number} replay`} onClose={close} fullScreen>
-      <div className={`replay-player${showShots ? ' replay-player-shots' : ''}`} data-finished={finished} data-review={isReview}>
-        {!collection && !isReview && <div className="replay-view-switch" aria-label="Replay view" role="group">
-          <button type="button" aria-pressed={!showShots} onClick={() => { transport.current?.stop(); setShowShots(false) }}>Full replay</button>
+    <Modal title={collection && description ? description : `Frame ${replay.frame_number} replay`} onClose={close} fullScreen>
+      <div className={`replay-player${showShots ? ' replay-player-shots' : ''}`} data-finished={finished} data-review={isReview} data-gallery={gallery} data-viewer={!gallery && !isReview}>
+        {!collection && !isReview && !playingShots && <div className="replay-view-switch" aria-label="Replay view" role="group">
+          <button type="button" aria-pressed={!showShots} onClick={() => { transport.current?.stop(); setPlayingShots(false); setShowShots(false) }}>Full replay</button>
           <button type="button" aria-pressed={showShots} onClick={() => {
             transport.current?.stop()
+            setPlayingShots(false)
             setOpenedShots(true)
             setShowShots(true)
           }}>Shots</button>
         </div>}
-        <div className="replay-media">
-          {description && !isReview && <p className="replay-context">{description}</p>}
+        <div className="replay-media" hidden={gallery}>
           <div className="replay-stage" ref={stage} data-immersive={immersive}
             data-controls={controls || !!playback.error}
             style={aspect ? { '--replay-aspect': aspect } as CSSProperties : undefined}
+            onPointerMove={e => { if (!isReview && e.pointerType === 'mouse') reveal() }}
             onFocus={e => { if (!(e.target as HTMLElement).classList.contains('replay-gesture')) reveal() }}>
-            <video ref={video} controls={!collection && !showShots && playback.ready && !immersive} controlsList="nofullscreen" playsInline preload="metadata"
+            <video ref={video} muted={muted} playsInline preload="metadata"
               onLoadedMetadata={e => {
                 const v = e.currentTarget
                 setDuration(Math.round(v.duration * 1000) || 0)
                 if (v.videoWidth && v.videoHeight) setAspect(v.videoWidth / v.videoHeight)
               }}
-              style={immersive || isReview ? { transform: `translate(${base.x + transform.x}px,${base.y + transform.y}px) scale(${base.scale * transform.scale})` } : undefined}
+              style={!gallery ? { transform: `translate(${base.x + transform.x}px,${base.y + transform.y}px) scale(${base.scale * transform.scale})` } : undefined}
               onTimeUpdate={e => setPosition(Math.round(e.currentTarget.currentTime * 1000))}
               aria-label={`Frame ${replay.frame_number} replay`} />
-            {(immersive || isReview) && <button type="button" className="replay-gesture" aria-label={isReview ? "Play or pause candidate" : "Show or hide playback controls"}
+            {!gallery && <button type="button" className="replay-gesture" aria-label={isReview ? "Play or pause candidate" : "Show playback controls"}
               onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
               onClick={e => click(!e.detail)} />}
             {isReview && (tablePoints || transform.scale > 1) && <div className="review-zoom-controls">
@@ -242,41 +288,38 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
               {transform.scale > 1 && <button type="button" onClick={reset}>Reset zoom</button>}
             </div>}
             {finished && <button type="button" ref={fullscreenButton} className="replay-fullscreen-button"
-              aria-label={immersive ? 'Exit fullscreen' : 'Fullscreen'} onClick={() => { reset(); void toggleFullscreen() }}>
+              aria-label={immersive ? 'Exit fullscreen' : 'Fullscreen'} onClick={() => void toggleFullscreen()}>
               <Icon name={immersive ? 'exitFullscreen' : 'fullscreen'} />
-              {!immersive && 'Fullscreen'}
             </button>}
-            {immersive && transform.scale > 1 && <button type="button" className="replay-fullscreen-button replay-reset-zoom"
-              onClick={() => { reset(); reveal() }}>Reset zoom</button>}
+            {playingShots && !isReview && <button type="button" className="replay-fullscreen-button replay-gallery-back"
+              aria-label="Back to shot gallery" onClick={openGallery}><Icon name="back" /></button>}
             {(playback.message || playback.error) && <div className="replay-stage-status">
               {playback.message && <p role="status">{playback.message}</p>}
               {playback.error && <><p role="alert">{playback.error}</p>
                 <button type="button" className="button" onClick={() => transport.current?.retry()}>Retry playback</button></>}
             </div>}
-            {immersive && <div className="replay-overlay" ref={setShotOverlay} onPointerDown={reveal}>
-              {collection ? collectionControls : !showShots && <div className="replay-overlay-content">
-                <label className="shot-range"><span>Replay timeline</span>
-                  <input type="range" min={0} max={duration || 1} value={Math.min(position, duration)}
-                    disabled={!playback.ready} onChange={e => transport.current?.seek(e.currentTarget.valueAsNumber, undefined, true)} />
-                </label>
-                <ImmersiveTransport playing={playback.playing} ready={playback.ready}
-                  toggle={() => transport.current?.toggle({ start: 0, end: duration })}
-                  replay={() => transport.current?.seek(0, duration)} />
-                <div className="shot-actions"><ReplayDownload userId={userId} replay={replay} /></div>
-              </div>}
+            {!gallery && !isReview && <div className="replay-overlay" ref={setShotOverlay} onPointerDown={reveal}>
+              {collection ? collectionControls : !showShots && <ReplayControls max={duration} position={position}
+                playing={playback.playing} ready={playback.ready}
+                seek={ms => transport.current?.scrubPlayback(ms)}
+                toggle={() => transport.current?.toggle({ start: 0, end: duration })}
+                replay={() => transport.current?.seek(0, duration)}
+                actions={<><ReplayDownload userId={userId} replay={replay} iconOnly />
+                  <ReplayOptions>{options}{onDeleted && <button type="button"
+                    onClick={() => { if (immersive) void toggleFullscreen(); setRemovalMessage(''); setConfirmDelete(true) }}>Delete Replay</button>}</ReplayOptions>
+                </>} />}
             </div>}
           </div>
         </div>
         {openedShots && <ReplayShots userId={userId} frameId={replay.frame_id} path={path} transport={transport}
           playbackState={playback} active={showShots} canReview={!!onDeleted}
           duration={duration} position={position} sign={sign} frameNumber={replay.frame_number}
-          overlay={shotOverlay} onReviewing={reviewMode} swipe={swipe} />}
-        {collection && !immersive && collectionControls}
-        {!collection && !showShots && <footer className="replay-player-actions">
-          <ReplayDownload userId={userId} replay={replay} />
-          {onDeleted && <button type="button" className="button button-secondary replay-delete"
-            onClick={() => { setRemovalMessage(''); setConfirmDelete(true) }}>Delete Replay</button>}
-        </footer>}
+          overlay={shotOverlay} onReviewing={reviewMode} swipe={swipe} playingShots={playingShots}
+          onPlay={() => {
+            reveal()
+            setPlayingShots(true)
+            requestAnimationFrame(() => fullscreenButton.current?.focus({ preventScroll: true }))
+          }} loop={loop} options={options} />}
       </div>
     </Modal>
     {confirmDelete && <Modal title={`Delete replay for Frame ${replay.frame_number}?`} onClose={() => { if (!removing) setConfirmDelete(false) }}>

@@ -7,7 +7,7 @@ const initial = { scale: 1, x: 0, y: 0 }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (value: number, max: number) => Math.min(max, Math.max(-max, value))
 
-export function useReplayZoom(aspect: number | undefined, navigate: (direction: number) => void, tap: () => void, base = originalView) {
+export function useReplayZoom(aspect: number | undefined, navigate: (direction: number) => void, tap: () => void, base = originalView, viewport?: { width: number; height: number }) {
   const [transform, setTransform] = useState(initial)
   const current = useRef(initial)
   const pointers = useRef(new Map<number, Point>())
@@ -15,13 +15,22 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
   const moved = useRef(false)
   const multi = useRef(false)
 
+  function project(scale: number, x: number, y: number, width: number, height: number) {
+    const ratio = aspect || width / height
+    const contentWidth = Math.min(width, height * ratio)
+    const contentHeight = contentWidth / ratio
+    const effective = base.scale * scale
+    return {
+      x: clamp(base.x + x, Math.max(0, (contentWidth * effective - width) / 2)) - base.x,
+      y: clamp(base.y + y, Math.max(0, (contentHeight * effective - height) / 2)) - base.y,
+    }
+  }
+
   function update(scale: number, x: number, y: number, surface: HTMLElement) {
     const { clientWidth: width, clientHeight: height } = surface
-    const contentWidth = Math.min(width, height * (aspect || width / height))
-    const contentHeight = contentWidth / (aspect || width / height)
-    const effective = base.scale * scale
-    current.current = { scale, x: clamp(base.x + x, Math.max(0, (contentWidth * effective - width) / 2)) - base.x,
-      y: clamp(base.y + y, Math.max(0, (contentHeight * effective - height) / 2)) - base.y }
+    if (!width || !height) return
+    const pan = project(scale, x, y, width, height)
+    current.current = { scale, x: pan.x / width, y: pan.y / height }
     setTransform(current.current)
   }
 
@@ -43,7 +52,10 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
     const point = { x: event.clientX, y: event.clientY }
     const other = [...pointers.current.entries()].find(([id]) => id !== event.pointerId)?.[1]
     pointers.current.set(event.pointerId, point)
-    const { scale, x, y } = current.current
+    const { scale, x: relativeX, y: relativeY } = current.current
+    const { clientWidth: width, clientHeight: height } = event.currentTarget
+    if (!width || !height) return
+    const { x, y } = project(scale, relativeX * width, relativeY * height, width, height)
     if (other) {
       const change = distance(point, other) / Math.max(1, distance(previous, other))
       const next = Math.max(1, Math.min(4 / base.scale, scale * change))
@@ -65,20 +77,24 @@ export function useReplayZoom(aspect: number | undefined, navigate: (direction: 
   }
 
   function up(event: PointerEvent<HTMLButtonElement>) {
-    pointers.current.delete(event.pointerId)
-    if (pointers.current.size || multi.current || !start.current || event.type === 'pointercancel') return
+    const tracked = pointers.current.delete(event.pointerId)
+    if (!tracked || pointers.current.size || multi.current || !start.current || event.type === 'pointercancel') return
     const dx = event.clientX - start.current.x, dy = event.clientY - start.current.y
     if (current.current.scale === 1 && Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       moved.current = true
       navigate(dx < 0 ? 1 : -1)
     } else if (Math.hypot(dx, dy) > 12) moved.current = true
+    else if (!moved.current) tap()
   }
 
   const reset = useCallback(() => { current.current = initial; setTransform(initial) }, [])
 
+  const pan = viewport?.width && viewport.height
+    ? project(transform.scale, transform.x * viewport.width, transform.y * viewport.height, viewport.width, viewport.height)
+    : { x: 0, y: 0 }
   return {
-    transform, down, move, up,
-    click: (keyboard: boolean) => { if (keyboard || (!moved.current && !multi.current)) tap() },
+    transform: { scale: transform.scale, ...pan }, down, move, up,
+    click: (keyboard: boolean) => { if (keyboard) tap() },
     reset,
   }
 }

@@ -17,3 +17,10 @@ export function shotTime(ms: number) {
   const seconds = (ms % 60_000 / 1000).toFixed(3).padStart(6, '0')
   return `${Math.floor(ms / 60_000)}:${seconds}`
 }
+
+export function playbackTime(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const minutes = Math.floor(seconds / 60)
+  const tail = String(seconds % 60).padStart(2, '0')
+  return minutes < 60 ? `${minutes}:${tail}` : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${tail}`
+}

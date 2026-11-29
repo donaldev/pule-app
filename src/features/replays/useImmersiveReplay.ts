@@ -11,11 +11,11 @@ export function useImmersiveReplay(playing: boolean, stage: RefObject<HTMLDivEle
   function reveal() {
     clearTimeout(timer.current)
     setControls(true)
-    if (immersive && playing) timer.current = setTimeout(() => setControls(false), 2800)
+    if (playing) timer.current = setTimeout(() => setControls(false), 2800)
   }
 
   useEffect(() => {
-    if (immersive && playing) {
+    if (playing) {
       timer.current = setTimeout(() => setControls(false), 2800)
     }
     return () => clearTimeout(timer.current)
@@ -57,10 +57,5 @@ export function useImmersiveReplay(playing: boolean, stage: RefObject<HTMLDivEle
     }
   }
 
-  return { immersive, controls: !playing || controls, toggle, reveal,
-    tap: () => {
-      if (playing && controls) { clearTimeout(timer.current); setControls(false) }
-      else reveal()
-    },
-  }
+  return { immersive, controls: !playing || controls, toggle, reveal }
 }

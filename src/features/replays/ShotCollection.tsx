@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReplayShot } from '../../data/remote/database.types'
 import { Icon } from '../../components/ui/Icon'
+import { playbackTime } from './shotTimeline'
 
-export function ShotCollection({ shots, selected, onSelect, sign }: {
-  shots: ReplayShot[]
+export function ShotCollection({ shots, selected, onSelect, sign, visible }: {
+  shots: ReplayShot[]; visible: boolean
   selected?: string
   onSelect: (shot: ReplayShot) => void
   sign: () => Promise<string>
@@ -55,6 +56,11 @@ export function ShotCollection({ shots, selected, onSelect, sign }: {
     }
   }, [shots, sign])
 
+  useEffect(() => {
+    if (visible && selected) collection.current?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [selected, visible])
+
   return <ul className="shot-collection" ref={collection}>
     {shots.map((shot, index) => {
       const start = shot.effective_replay_start_ms
@@ -65,7 +71,7 @@ export function ShotCollection({ shots, selected, onSelect, sign }: {
         <button type="button" aria-pressed={selected === shot.candidate_key} onClick={() => onSelect(shot)}
           data-thumbnail-key={key} data-thumbnail-time={Math.round((start + end) / 2)}>
           <span className="shot-tile-image">{thumbnail ? <img src={thumbnail} alt="" /> : <Icon name="play" size={24} />}</span>
-          <span className="shot-tile-label"><strong>Shot {index + 1}</strong><small>{((end - start) / 1000).toFixed(1)}s</small></span>
+          <span className="shot-tile-label"><strong>Shot {index + 1}</strong><small>{playbackTime(end - start)}</small></span>
         </button>
       </li>
     })}

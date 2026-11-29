@@ -1,27 +1,27 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import type { ReplayShot, ReplayShotAction } from '../../data/remote/database.types'
 import { getReplayShotWorkspace, reviewReplayShot, setReplayShotFavourite } from '../../data/remote/replayService'
 import { Icon } from '../../components/ui/Icon'
-import { ImmersiveTransport } from './ImmersiveTransport'
+import { ReplayControls, ReplayOptions } from './ReplayControls'
 import { downloadSavedShot } from './shotDownload'
 import { ShotEditor } from './ShotEditor'
 import { ShotCollection } from './ShotCollection'
-import { replayBounds, shotTime, type ShotBounds } from './shotTimeline'
+import { replayBounds, type ShotBounds } from './shotTimeline'
 import type { createReplayPlayback, PlaybackState } from './replayPlayback'
 
 const boundsOf = (shot: ReplayShot): ShotBounds => ({ start: shot.effective_replay_start_ms, end: shot.effective_replay_end_ms })
 
 export function ReplayShots({ userId, frameId, frameNumber, path, transport, playbackState,
-  active, canReview, duration, position, sign, overlay, onReviewing, swipe }: {
+  active, canReview, duration, position, sign, overlay, onReviewing, swipe, playingShots, onPlay, loop, options }: {
   userId: string; frameId: string; frameNumber: number; path: string
   transport: RefObject<ReturnType<typeof createReplayPlayback> | null>
   playbackState: PlaybackState; active: boolean; canReview: boolean
   duration: number; position: number; sign: () => Promise<string>
   overlay: HTMLDivElement | null; onReviewing: (reviewing: boolean) => void
   swipe: RefObject<((direction: number) => void) | null>
+  playingShots: boolean; onPlay: () => void; loop: boolean; options: ReactNode
 }) {
-  const markerList = useId()
   const [shots, setShots] = useState<ReplayShot[] | null>(null)
   const [rejectedCount, setRejectedCount] = useState(0)
   const [favouritesAvailable, setFavouritesAvailable] = useState(false)
@@ -59,21 +59,23 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   const current = playlist.find(shot => shot.candidate_key === selected)
   const index = current ? playlist.indexOf(current) : -1
   const outstanding = original.filter(shot => !shot.accepted).length
+  const awaiting = original.filter(shot => shot.confidence === 'possible' && !shot.accepted).length
   const reviewed = original.length + rejectedCount - outstanding
   const total = original.length + rejectedCount
   const replayEnd = duration || Math.max(1, ...ready.map(shot => boundsOf(shot).end))
 
-  const select = useCallback((shot: ReplayShot | undefined, play = true, loop = mode === 'review') => {
+  const select = useCallback((shot: ReplayShot | undefined, play = true, repeat = mode === 'review' || loop) => {
     setSelected(shot?.candidate_key)
     if (!shot) { transport.current?.stop(); return }
     const bounds = boundsOf(shot)
-    transport.current?.seek(bounds.start, play ? bounds.end : undefined, false, play && loop ? bounds.start : undefined)
-  }, [transport, mode])
+    transport.current?.seek(bounds.start, play ? bounds.end : undefined, false, play && repeat ? bounds.start : undefined,
+      mode === 'view' && ready.at(-1) !== shot ? () => swipe.current?.(1) : undefined)
+  }, [transport, mode, loop, ready, swipe])
 
   useEffect(() => { onReviewing(reviewing) }, [onReviewing, reviewing])
 
   useEffect(() => {
-    if (!active || (mode !== 'review' && (reviewing || !overlay)) || busy) return
+    if (!active || (mode !== 'review' && (reviewing || !playingShots)) || (reviewing && busy)) return
     swipe.current = direction => {
       if (!direction) {
         if (current && mode === 'review') transport.current?.toggle(boundsOf(current), true)
@@ -83,7 +85,13 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       if (shot) select(shot)
     }
     return () => { swipe.current = null }
-  }, [active, mode, reviewing, overlay, busy, current, index, playlist, swipe, select, transport])
+  }, [active, mode, reviewing, playingShots, busy, current, index, playlist, swipe, select, transport])
+
+  useEffect(() => {
+    if (active && playingShots && !reviewing && current) {
+      transport.current?.setLoop(loop ? boundsOf(current).start : undefined)
+    }
+  }, [active, playingShots, reviewing, current, loop, transport])
 
   function startReview() {
     cancelExport()
@@ -213,36 +221,36 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   }
 
   const number = index + 1
-  const actions = current && <div className="shot-actions shot-view-actions">
-          {favouritesAvailable && <button type="button" className="button button-secondary" disabled={busy}
-            aria-pressed={!!current.favourite} onClick={() => void favourite(current)}>
-            {current.favourite ? '★ Favourited' : '☆ Favourite'}
-          </button>}
-          <button type="button" className="button button-secondary" disabled={exporting}
-            onClick={() => void download(current, number)}><Icon name="download" size={16} />Download Shot</button>
-          {exporting && <button type="button" className="button button-secondary" onClick={cancelExport}>Cancel export</button>}
-          {exporting && <p role="status">Preparing shot…</p>}
-        </div>
-  const immersiveBounds = current && boundsOf(current)
-  const immersiveControls = active && overlay && !reviewing && createPortal(
-    <div className="replay-overlay-content">
-      {immersiveBounds && <label className="shot-range"><span>Shot timeline</span>
-        <input type="range" min={immersiveBounds.start} max={immersiveBounds.end}
-          value={Math.max(immersiveBounds.start, Math.min(position, immersiveBounds.end))}
-          disabled={!playbackState.ready}
-          onChange={event => transport.current?.seek(event.currentTarget.valueAsNumber, undefined, true)} />
-      </label>}
-      <ImmersiveTransport position={`Shot ${current ? number : 1} of ${playlist.length}`} playing={playbackState.playing}
-        ready={playbackState.ready && !!playlist.length}
-        previous={index > 0 && !busy ? () => select(playlist[index - 1]) : undefined}
-        next={index < playlist.length - 1 && !busy ? () => select(playlist[index + 1]) : undefined}
-        toggle={() => immersiveBounds ? transport.current?.toggle(immersiveBounds) : select(playlist[0])}
-        replay={() => select(current ?? playlist[0])} />
-      {actions}
-      {error && <p role="alert">{error}</p>}
-    </div>, overlay)
+  const bounds = current && boundsOf(current)
+  const immersiveControls = active && overlay && playingShots && !reviewing && current && bounds && createPortal(
+    <ReplayControls min={0} max={replayEnd} position={position} markers={ready.map(s => boundsOf(s).start)} selected={index}
+      seek={ms => {
+        if (ms >= bounds.start && ms < bounds.end) transport.current?.scrubPlayback(ms)
+        else {
+          const next = ready.reduce((nearest, candidate) =>
+            Math.abs(boundsOf(candidate).start - ms) < Math.abs(boundsOf(nearest).start - ms) ? candidate : nearest)
+          if (next !== current) select(next)
+          else transport.current?.scrubPlayback(Math.max(bounds.start, Math.min(bounds.end - 1, ms)))
+        }
+      }}
+      positionLabel={`Shot ${number} of ${playlist.length}`} playing={playbackState.playing} ready={playbackState.ready}
+      previous={index > 0 ? () => select(playlist[index - 1]) : undefined}
+      next={index < playlist.length - 1 ? () => select(playlist[index + 1]) : undefined}
+      toggle={() => transport.current?.toggle(bounds, loop, index < playlist.length - 1 ? () => swipe.current?.(1) : undefined)}
+      replay={() => select(current)}
+      actions={<>
+        {favouritesAvailable && <button type="button" className="replay-media-icon replay-favourite" disabled={busy}
+          aria-label="Favourite shot" aria-pressed={!!current.favourite} onClick={() => void favourite(current)}>
+          <Icon name="heart" />
+        </button>}
+        <button type="button" className="replay-media-icon" disabled={exporting}
+          aria-label="Download shot" onClick={() => void download(current, number)}><Icon name="download" /></button>
+        <ReplayOptions><button type="button" className="replay-small-restart" onClick={() => select(current)}>Replay shot</button>
+          {options}{exporting && <button type="button" onClick={cancelExport}>Cancel download</button>}</ReplayOptions>
+      </>}
+      status={<>{exporting && <p role="status">Preparing shot…</p>}{error && <p role="alert">{error}</p>}</>} />, overlay)
 
-  return <section hidden={!active} className="replay-workspace" aria-label={reviewing ? 'Shot review' : 'Shots'}>
+  return <section hidden={!active || (playingShots && !reviewing)} className="replay-workspace" aria-label={reviewing ? 'Shot review' : 'Shots'}>
     {immersiveControls}
     {error && <div className="shot-feedback"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" disabled={busy} onClick={reload}>Reload shots</button></div>}
@@ -256,8 +264,8 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       }} /> : <>
       {!!total && <header className="shot-workspace-heading">
         <div>
-          <h3 ref={heading} tabIndex={-1}>{reviewing ? 'Review shots' : current ? `Shot ${number}` : 'Shots'}</h3>
-          <p>{reviewing ? `${reviewed} of ${total} reviewed` : `${ready.length} ready${canReview && outstanding ? ` · ${outstanding} to review` : ''}`}</p>
+          <h3 ref={heading} tabIndex={-1}>{reviewing ? 'Review shots' : 'Shot gallery'}</h3>
+          <p>{reviewing ? `${reviewed} of ${total} reviewed` : `${ready.length} watchable${canReview && awaiting ? ` · ${awaiting} awaiting review` : ''}`}</p>
         </div>
         {reviewing && <button type="button" className="button button-secondary shot-review-done" disabled={busy} onClick={finishReview}>Done</button>}
         {canReview && !reviewing && !!original.length && <button type="button" className="button button-secondary"
@@ -272,7 +280,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
         <button type="button" className="button" disabled={busy} onClick={() => void review(current, 'accept')}>Keep</button>
         <button type="button" className="button button-secondary" disabled={busy} onClick={() => void review(current, 'reject')}>Reject</button>
       </div>}
-      {!!shots?.length && <div className="shot-transport">
+      {reviewing && !!shots?.length && <div className="shot-transport">
         <button type="button" className="button button-secondary" disabled={busy || index <= 0}
           onClick={() => select(playlist[index - 1])}>Previous</button>
         <button type="button" className="button" disabled={!playbackState.ready || !playlist.length}
@@ -294,25 +302,8 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
             onClick={() => void review(undo.shot, undo.action)}>Undo</button>}
         </div>
       </> : <>
-        {!!ready.length && <div className="shot-replay-timeline">
-          <label className="shot-range"><span>Replay timeline <strong>{shotTime(position)}</strong></span>
-            <input type="range" list={markerList} min={0} max={replayEnd} value={Math.min(position, replayEnd)}
-              aria-valuetext={shotTime(position)} onChange={event => transport.current?.seek(event.currentTarget.valueAsNumber, undefined, true)} />
-          </label>
-          <datalist id={markerList}>{ready.map(shot => <option key={shot.candidate_key} value={boundsOf(shot).start} />)}</datalist>
-          <button type="button" className="shot-markers" aria-label="Jump to a shot marker. Use previous and next to choose a shot."
-            title="Jump to nearest shot" onClick={event => {
-              if (!event.detail) { select(ready[(index + 1) % ready.length]); return }
-              const rect = event.currentTarget.getBoundingClientRect()
-              const point = (event.clientX - rect.left) / rect.width * replayEnd
-              select(ready.reduce((nearest, shot) => Math.abs(boundsOf(shot).start - point) < Math.abs(boundsOf(nearest).start - point) ? shot : nearest))
-            }}>
-            {ready.map(shot => <i key={shot.candidate_key} data-selected={shot.candidate_key === selected}
-              style={{ left: `${100 * boundsOf(shot).start / replayEnd}%` }} />)}
-          </button>
-        </div>}
-        {!overlay && actions}
-        {!!ready.length && active && <ShotCollection shots={ready} selected={selected} onSelect={select} sign={sign} />}
+        {!!ready.length && active && <ShotCollection shots={ready} selected={selected}
+          onSelect={shot => { onPlay(); select(shot) }} sign={sign} visible={!playingShots} />}
         {!!total && !ready.length && <p>No shots are ready to watch yet.</p>}
       </>}
     </>}
