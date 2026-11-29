@@ -1,6 +1,6 @@
 # Experience refinement
 
-## Priority blocker — downloaded shots on Android
+## Resolved — downloaded shots on Android
 
 Individual shot downloads played in Google Photos but showed no gallery
 duration. Android’s video picker reported 0.00 and sharing failed. Full replay
@@ -15,10 +15,24 @@ Acceptance criteria
   saved trim, audio synchronisation, display orientation and framing.
 - [x] Verify both keyframe-aligned and between-keyframe trims, very short clips,
   and silent source footage. Copy compatible packets when the trim permits.
-- [ ] On physical Android, confirm that the gallery and share picker display the
+- [x] On physical Android, confirm that the gallery and share picker display the
   duration and that Google Photos and a messaging app can send the clip to
   another person who can play it.
 
+
+## Physical Android verification
+
+All eight essential checks passed on the physical Android device, as reported
+by the user.
+
+- [x] Table Focus.
+- [x] Continuous playback.
+- [x] Individual shot looping.
+- [x] 0.5× slow motion.
+- [x] Fullscreen playback.
+- [x] Shot review.
+- [x] My Shots.
+- [x] Sharing downloaded individual shots.
 
 ## Milestone tracking
 
@@ -113,7 +127,8 @@ Table Focus uses the exact published replay’s stored calibration and MP4
 orientation. If the calibration or video geometry is unavailable or invalid,
 review opens with original framing. The zoom only affects the player.
 
-- [ ] Verify review playback, touch gestures and Table Focus on physical Android.
+- [x] Verify shot review and Table Focus on physical Android.
+- [ ] Verify manual pinch and pan on physical Android.
 
 ## Phase 3 — Premium playback experience
 
@@ -143,9 +158,13 @@ returning from playback. Continuous playback follows the displayed order.
 Table Focus uses the stored calibration. Zoom and playback speed affect
 only viewing, and the boundary editor retains millisecond precision.
 
-- [ ] Verify Phase 3 playback, rotation, zoom and downloads on physical Android.
+- [x] Verify continuous playback, looping, slow motion, fullscreen and downloaded-shot sharing on physical Android.
+- [ ] Verify preservation of position and manual zoom during rotation on physical Android.
 
 ## Phase 4 — Shot discoverability
+
+Production is serving commit `4eb5a39`, including the Phase 2 deployment note
+from `d887db7`. [Cloudflare Pages deployment](https://dash.cloudflare.com/?to=/0b582c39aad4b61b13f4728c59299bb7/pages/view/pule-app/67bc59a4-9160-4955-a2cb-d5000da111de)
 
 - [x] Establish a consistent target icon representing Pule Shots.
 - [x] Display target indicators on indexed replays in Match History and My Replays.
@@ -163,26 +182,30 @@ only viewing, and the boundary editor retains millisecond precision.
 ## Phase 5 — Account and My Shots redesign
 
 ### Account
-- [ ] Redesign around the existing linked sporting player identity rather than authentication details.
-- [ ] Player identity header with appropriate avatar or initials.
-- [ ] Attractive personal collection cards for My Replays and My Shots.
-- [ ] Separate player invitations from authentication settings.
-- [ ] Organise sign-in and security settings.
-- [ ] Organise advanced settings.
-- [ ] Reduce sign-out prominence.
-- [ ] Improve spacing and information hierarchy.
-- [ ] Preserve all existing account functionality and permissions.
+- [x] Redesign around the existing linked sporting player identity rather than authentication details.
+- [x] Player identity header with appropriate avatar or initials.
+- [x] Attractive personal collection cards for My Replays and My Shots.
+- [x] Separate player invitations from authentication settings.
+- [x] Organise sign-in and security settings.
+- [x] Organise advanced settings.
+- [x] Reduce sign-out prominence.
+- [x] Improve spacing and information hierarchy.
+- [x] Preserve all existing account functionality and permissions.
 
 ### My Shots
-- [ ] Personal collection presentation rather than a basic video folder.
-- [ ] Saved shot count.
-- [ ] Newest-first sorting.
-- [ ] Thumbnail duration overlays.
-- [ ] Visible play indicators.
-- [ ] Frame numbers and useful match metadata.
-- [ ] Improved thumbnail composition.
-- [ ] Reuse the shared immersive player.
-- [ ] Preserve favourite and download functionality.
+- [x] Personal collection presentation rather than a basic video folder.
+- [x] Saved shot count.
+- [x] Newest-first sorting.
+- [x] Thumbnail duration overlays.
+- [x] Visible play indicators.
+- [x] Frame numbers and useful match metadata.
+- [x] Improved thumbnail composition.
+- [x] Reuse the shared immersive player.
+- [x] Preserve favourite and download functionality.
+
+My Shots sorts by match date, newest first, using existing replay metadata.
+The earlier physical My Shots check covers the deployed collection. The Phase 5
+layout still needs a visual check on a physical device.
 
 ## Phase 6 — Visual and interaction polish
 
@@ -197,6 +220,14 @@ Compare the suggested reference palette with the existing design tokens.
 - [ ] Evaluate muted sage (#A5B3A7) against existing design tokens.
 
 ### Requirements
+- [ ] Add a dedicated pool table icon for Table Focus beside fullscreen.
+- [ ] Make playback speed directly accessible.
+- [ ] Use a single subtle brass selection border.
+- [ ] Add consistent thumbnail play icons and duration overlays across replay galleries.
+- [ ] Replace “watchable” with “shots”.
+- [ ] Reduce gallery header height and excessive player padding.
+- [ ] Make loop and continuous playback indicators clearer.
+- [ ] Distinguish shot duration from the full replay timeline.
 - [ ] Remove inappropriate bright lime-green accents.
 - [ ] Brass primary actions.
 - [ ] Subtle secondary controls.
@@ -234,8 +265,8 @@ These ideas are outside the current milestone implementation.
 - [x] Preserve replay permissions.
 - [x] Preserve signed URL playback recovery.
 - [x] Preserve the non-fragmented MP4 exporter from `4a6f09c`.
-- [ ] Keep the Android export blocker open through physical gallery verification.
-- [ ] Keep the Android export blocker open through physical messaging verification.
+- [x] Verify Android gallery duration and close the export blocker.
+- [x] Verify Android messaging and sharing for downloaded shots.
 - [x] Leave existing production replays in place without regeneration.
 
 - [x] Run focused local checks for each implemented phase.

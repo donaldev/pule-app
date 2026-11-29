@@ -630,23 +630,40 @@
 .stats-page .personal-summary .night-record dd { font-size: 30px; }
 
 /* Account: everyday sign-in actions first, player administration on disclosure. */
-.account-page { color: var(--text); max-width: 600px; }
-.connected-app .account-page .page-heading { margin: 0 0 20px; }
-.account-page .page-heading .eyebrow { display: none; }
-.connected-app .account-page .page-heading h1 { font-size: 28px; }
-.account-page .page-heading p { color: var(--muted); overflow-wrap: anywhere; }
-.account-page .identity-account { background: var(--surface); padding: 16px; border-radius: var(--radius-card); }
-.account-page .identity-account h2 { font-size: 18px; margin-bottom: 8px; }
-.account-page .identity-account > p { color: #D3D6CB; }
-.connected-app .account-page .button { background: var(--brass); color: #211A12; border-color: var(--brass); }
-.connected-app .account-page .button-secondary { background: var(--walnut); color: var(--text); border-color: #89734F; }
-.connected-app .account-page > .button { width: 100%; min-height: 48px; margin-top: 20px; font-weight: 700; }
-.account-page .identity-account > details { margin-top: 16px; border: 0; border-radius: 12px; background: #281F19; padding: 0 12px; }
-.account-page .identity-account > details[open] { padding-bottom: 12px; }
-.account-page summary { min-height: 48px; justify-content: space-between; color: #F0D6A5; font-size: 14px; }
-.account-page summary::after { content: '+'; font-size: 22px; }
-.account-page details[open] > summary::after { content: '−'; }
+.account-page { display:grid; gap:24px; color:var(--text); max-width:720px; }
+.account-player { display:flex; align-items:center; gap:16px; }
+.account-avatar {
+  display:grid; place-items:center; flex:none; width:64px; height:64px; border-radius:50%;
+  background:#1a3a2c; color:var(--brass); font-size:1.35rem; font-weight:750;
+}
+.account-player h1 { margin:0; font-size:clamp(1.65rem,5vw,2.35rem); line-height:1.1; overflow-wrap:anywhere; }
+.account-player p { margin:3px 0; color:var(--muted); font-size:.875rem; }
+.account-collections h2 { margin:0 0 8px; font-size:1rem; }
+.account-collections > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.account-collection-card {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; min-height:100px; gap:8px; padding:12px;
+  color:var(--brass); background:linear-gradient(150deg,#224a38,#10251c 78%);
+  border:1px solid #405c4b; border-radius:var(--radius-card); text-decoration:none;
+}
+.account-collection-card > svg:first-child { grid-column:1/-1; }
+.account-collection-card strong { color:var(--text); font-size:clamp(.9rem,3.9vw,1.25rem); line-height:1.15; }
+.account-collection-card:hover { border-color:var(--brass); }
+.account-page .identity-account { border-block:1px solid var(--line); }
+.account-page .identity-account > details { margin:0; padding:0 4px; }
+.account-page .identity-account > details + details { border-top:1px solid var(--line); }
+.account-page .identity-account > details[open] { padding-bottom:12px; }
+.account-page summary { min-height:48px; color:var(--text); font-size:.95rem; gap:10px; }
+.account-page summary svg { flex:none; color:var(--brass); }
+.account-page summary::after { content:'+'; margin-left:auto; color:var(--muted); font-size:1.25rem; }
+.account-page details[open] > summary::after { content:'−'; }
+.account-sign-in-methods { display:grid; gap:8px; margin:0 0 12px; }
+.account-sign-in-methods dt { color:var(--muted); font-size:.8rem; }
+.account-sign-in-methods dd { margin:0; overflow-wrap:anywhere; }
+.account-setting-body { padding-inline:4px; }
+.account-session { border-top:1px solid var(--line); padding-block-start:6px; }
+.connected-app .account-page .account-sign-out { min-height:44px; color:var(--muted); }
 .account-page :is(input:not([type=checkbox]),select) { background: #0B1510; color: var(--text); border-color: #7B927F; }
+.connected-app .account-page .button-secondary { background:var(--surface); color:var(--text); border-color:var(--line); }
 .account-page .identity-check input { accent-color: var(--brass); }
 .connected-app .account-page .annotation { color: var(--muted); }
 .connected-app .account-page .text-button { color: #E2C68E; }
@@ -660,7 +677,6 @@
  .results-page .results-tabs button { font-size: 12px; overflow-wrap: anywhere; }
  .stats-page .compact-record { gap: 14px; flex-wrap: wrap; }
  .stats-page .leaderboard-heading h2 { font-size: 18px; }
- .account-page .identity-account { padding: 14px; }
  .results-page .connected-two-column { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 }
 
@@ -1121,12 +1137,6 @@
 /* Upload is secondary to watching published footage. */
 .connected-app .match-replays .add-frame-recording { min-height:44px; background:transparent; border:1px solid var(--brass); color:var(--brass); }
 
-.account-replays-link {
-  display:flex; align-items:center; gap:12px; min-height:52px; padding:10px 14px;
-  color:var(--brass); background:var(--walnut); border:1px solid #89734F;
-  border-radius:var(--radius-card); text-decoration:none; font-weight:700;
-}
-.account-replays-link span { flex:1; color:var(--text); }
 .my-replays { display:grid; gap:16px; }
 .my-replays .back-link { justify-self:start; color:var(--brass); }
 .my-replays :focus-visible { outline-color:var(--brass); }
@@ -1436,7 +1446,6 @@
 }
 .immersive-transport button:disabled { opacity:.36; }
 .immersive-transport .immersive-play { color:#131d15; background:var(--brass); border-color:var(--brass); }
-.my-shot-context { display:block; padding:0 10px 10px; color:var(--muted); font-size:.8rem; }
 .my-shots .shot-collection { margin:0; }
 .shot-tile-image img { object-fit:cover; }
 
@@ -1565,4 +1574,26 @@
 }
 @media (prefers-reduced-motion:reduce) {
   .replay-player[data-viewer="true"] .replay-stage :is(.replay-overlay,.replay-fullscreen-button) { transition:none; }
+}
+
+
+.my-shots.narrow-page { max-width:960px; }
+.my-shots-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px; }
+.my-shots-heading h1, .my-shots-heading p { margin:0; }
+.my-shots-heading p { color:var(--muted); font-size:.875rem; }
+.my-shots .shot-collection { grid-template-columns:repeat(auto-fill,minmax(min(100%,138px),1fr)); gap:12px; }
+.my-shots .shot-collection li { display:flex; min-width:0; }
+.my-shots .shot-collection button { min-height:44px; }
+.my-shots .my-shot-thumbnail {
+  position:relative; isolation:isolate; overflow:hidden;
+  background:radial-gradient(ellipse at center,#173627,#0b1610);
+}
+.my-shots .my-shot-thumbnail img { position:absolute; inset:0; object-fit:contain; }
+.my-shot-play, .my-shot-duration { position:absolute; color:#f5eddd; background:#0e1712df; }
+.my-shot-play { display:grid; place-items:center; width:32px; height:32px; inset:50% auto auto 50%; transform:translate(-50%,-50%); border-radius:50%; }
+.my-shot-duration { right:6px; bottom:6px; border-radius:5px; padding:2px 5px; font-size:.75rem; font-variant-numeric:tabular-nums; }
+.my-shot-context { display:grid; gap:2px; padding:8px 10px 10px; color:var(--muted); font-size:.78rem; overflow-wrap:anywhere; }
+.my-shot-context strong { color:var(--text); font-size:.9rem; }
+@media (min-width:620px) {
+  .my-shots .shot-collection { grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); }
 }

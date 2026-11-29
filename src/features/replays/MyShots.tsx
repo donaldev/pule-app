@@ -35,7 +35,11 @@ function FavouriteThumbnail({ userId, shot }: { userId: string; shot: MyShot }) 
     if (tile.current) observer.observe(tile.current)
     return () => { observer.disconnect(); controller.abort() }
   }, [userId, shot])
-  return <span className="shot-tile-image" ref={tile}>{image ? <img src={image} alt="" /> : <Icon name="play" size={24} />}</span>
+  return <span className="shot-tile-image my-shot-thumbnail" ref={tile}>
+    {image && <img src={image} alt="" />}
+    <span className="my-shot-play"><Icon name="play" size={19} /></span>
+    <span className="my-shot-duration">{playbackTime(shot.effective_replay_end_ms - shot.effective_replay_start_ms)}</span>
+  </span>
 }
 
 export function MyShots({ userId }: { userId: string }) {
@@ -56,7 +60,8 @@ export function MyShots({ userId }: { userId: string }) {
   useEffect(() => {
     const controller = new AbortController()
     listMyShots(userId, controller.signal).then(rows => {
-      if (!controller.signal.aborted) setShots(rows)
+      if (!controller.signal.aborted) setShots(rows.toSorted((a, b) =>
+        (b.occurred_on ?? '').localeCompare(a.occurred_on ?? '')))
     }).catch(() => { if (!controller.signal.aborted) setError(true) })
     return () => controller.abort()
   }, [userId, attempt])
@@ -70,7 +75,10 @@ export function MyShots({ userId }: { userId: string }) {
 
   return <section className="narrow-page my-replays my-shots">
     <Back to="/account">Account</Back>
-    <header><h1>My Shots</h1></header>
+    <header className="my-shots-heading">
+      <h1>My Shots</h1>
+      {shots && <p aria-live="polite">{shots.length} saved {shots.length === 1 ? 'shot' : 'shots'}</p>}
+    </header>
     {!shots && !error && <p role="status">Loading favourite shots…</p>}
     {error && <div role="alert"><p>My Shots could not be loaded.</p>
       <button type="button" className="button button-secondary"
@@ -81,14 +89,16 @@ export function MyShots({ userId }: { userId: string }) {
       {shots.map(shot => <li key={keyOf(shot)}>
         <button type="button" aria-pressed={selected === keyOf(shot)} onClick={() => play(keyOf(shot))}>
           <FavouriteThumbnail userId={userId} shot={shot} />
-          <span className="shot-tile-label"><strong>{shot.opponent ? `vs ${shot.opponent}` : `Frame ${shot.frame_number}`}</strong>
-            <small>{playbackTime(shot.effective_replay_end_ms - shot.effective_replay_start_ms)}</small></span>
-          <span className="my-shot-context">{shot.venue_name} · {displayDate(shot.occurred_on)}</span>
+          <span className="my-shot-context">
+            <strong>{shot.venue_name}</strong>
+            <span>Frame {shot.frame_number}{shot.opponent ? ` · vs ${shot.opponent}` : ''}</span>
+            {shot.occurred_on && <time dateTime={shot.occurred_on}>{displayDate(shot.occurred_on)}</time>}
+          </span>
         </button>
       </li>)}
     </ul>}
     {current && shots && <ReplayViewer userId={userId} replay={current} onClose={() => setPlaying(undefined)}
-      description={[current.opponent && `vs ${current.opponent}`, current.venue_name, displayDate(current.occurred_on)].filter(Boolean).join(' · ')}
+      description={[`Frame ${current.frame_number}`, current.opponent && `vs ${current.opponent}`, current.venue_name, displayDate(current.occurred_on)].filter(Boolean).join(' · ')}
       collection={{ shot: current, index, count: shots.length, navigate, removed: () => {
         const rest = shots.filter(shot => keyOf(shot) !== keyOf(current))
         const next = rest[Math.min(index, rest.length - 1)]
