@@ -1,3 +1,4 @@
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components/ui/Icon'
 import { Back } from '../../components/ui/Primitives'
@@ -56,7 +57,7 @@ export function MyReplays({ userId }: { userId: string }) {
       <div><dt>Ready</dt><dd>{countsUnavailable ? '—' : ready}</dd></div>
       <div><dt>In progress</dt><dd>{countsUnavailable ? '—' : rows.length - ready}</dd></div>
     </dl>
-    {loading && <p className="annotation" role="status">Checking replays…</p>}
+    {loading && !rows.length && <PuleLoading label="Loading replays" />}
     {failed && <p role="alert">Couldn’t refresh your replays. Try again.</p>}
     {!loading && !failed && !rows.length && <div className="my-replays-empty">
       <h2>No replays yet</h2><p>Record a frame during your next pool night and create your first replay.</p>

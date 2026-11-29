@@ -2,6 +2,8 @@
 
 Status: technical architecture approved in principle; expanded experience vision proposed for review. Prepared 3 November 2026. Implementation is not yet authorized.
 
+The [Stats & App Experience milestone](STATS_EXPERIENCE.md) tracks the planned statistics, chart, Home and app-wide UX work.
+
 ## 1. Scope and evidence
 
 Build a premium, mobile-first pool scoring and analytics PWA. The first release should make recording a match fast, understandable, recoverable, and trustworthy. Preserve essential scoring rules and historical records while developing a new interface and architecture.

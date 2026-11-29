@@ -648,9 +648,9 @@
 .account-collection-card > svg:first-child { grid-column:1/-1; }
 .account-collection-card strong { color:var(--text); font-size:clamp(.9rem,3.9vw,1.25rem); line-height:1.15; }
 .account-collection-card:hover { border-color:var(--brass); }
-.account-page .identity-account { border-block:1px solid var(--line); }
+.account-page .identity-account { display:grid; gap:4px; }
 .account-page .identity-account > details { margin:0; padding:0 4px; }
-.account-page .identity-account > details + details { border-top:1px solid var(--line); }
+.account-page .identity-account > details { border-radius:var(--radius-control); background:var(--surface); }
 .account-page .identity-account > details[open] { padding-bottom:12px; }
 .account-page summary { min-height:48px; color:var(--text); font-size:.95rem; gap:10px; }
 .account-page summary svg { flex:none; color:var(--brass); }
@@ -660,7 +660,7 @@
 .account-sign-in-methods dt { color:var(--muted); font-size:.8rem; }
 .account-sign-in-methods dd { margin:0; overflow-wrap:anywhere; }
 .account-setting-body { padding-inline:4px; }
-.account-session { border-top:1px solid var(--line); padding-block-start:6px; }
+.account-session { padding-block-start:4px; }
 .connected-app .account-page .account-sign-out { min-height:44px; color:var(--muted); }
 .account-page :is(input:not([type=checkbox]),select) { background: #0B1510; color: var(--text); border-color: #7B927F; }
 .connected-app .account-page .button-secondary { background:var(--surface); color:var(--text); border-color:var(--line); }
@@ -1687,4 +1687,41 @@
 }
 @media (max-width:380px) {
   .connected-app .frame-history-header:has(.replay-row-actions .replay-shots-action) { grid-template-columns:1fr; }
+}
+
+
+.pule-loading { display:grid; min-height:42px; place-items:center; }
+.pule-cue { display:block; width:114px; height:auto; overflow:visible; }
+.pule-launch {
+  position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; gap:12px; align-items:center;
+  justify-content:center; background:var(--canvas); color:var(--text);
+}
+.pule-launch .wordmark { font-size:clamp(4rem,14vw,7rem); line-height:1; color:var(--text); margin:0; }
+.pule-launch .pule-cue { width:min(44vw,210px); }
+.pule-cue-stroke { animation:pule-cue-prep 1.6s ease-in-out infinite alternate; }
+@keyframes pule-cue-prep { from { transform:translateX(-18px); } to { transform:translateX(2px); } }
+.app-shell.connected-app[data-launched="true"] { animation:pule-reveal 140ms ease-out; }
+@keyframes pule-reveal { from { opacity:.82; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) {
+  .pule-cue-stroke,.app-shell.connected-app[data-launched="true"] { animation:none; }
+}
+.modal.replay-screen .shot-review-actions .button { min-height:44px; padding-block:4px; }
+.modal.replay-screen .replay-workspace .replay-reject { color:var(--replay-ivory); border-color:#647367; }
+.modal.replay-screen .shot-review-done { min-width:54px; min-height:44px; padding:0 9px; font-size:.82rem; }
+.shot-review-progress { height:4px; appearance:none; border:0; border-radius:5px; background:#26382f; color:#aa8c56; }
+.shot-review-progress::-webkit-progress-bar { border-radius:5px; background:#26382f; }
+.shot-review-progress::-webkit-progress-value { border-radius:5px; background:#aa8c56; }
+.shot-review-progress::-moz-progress-bar { border-radius:5px; background:#aa8c56; }
+.review-video-controls { position:absolute; z-index:2; inset:auto auto 6px 6px; }
+.review-video-controls:empty { display:none; }
+.review-secondary-actions { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+.modal.replay-screen .review-secondary-actions .button { display:inline-flex; align-items:center; gap:4px; justify-content:center; min-height:44px; min-width:44px; padding:0 6px; font-size:.78rem; }
+.review-feedback { margin:3px 0; font-size:.82rem; }
+.shot-gallery-empty { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.shot-gallery-empty p { flex-basis:100%; margin:0; }
+.modal.replay-screen .shot-gallery-empty .recover-shots { color:#211a12; background:var(--brass); border-color:var(--brass); }
+@media (orientation:portrait) {
+  .replay-screen .replay-player[data-review="true"]:not(:has(.shot-editor)) .replay-stage {
+    height:clamp(150px,calc(100dvh - 310px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),74dvh);
+  }
 }

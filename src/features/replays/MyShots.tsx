@@ -1,3 +1,4 @@
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import { useEffect, useRef, useState } from 'react'
 import { Back } from '../../components/ui/Primitives'
 import { listMyShots, signFrameReplay } from '../../data/remote/replayService'
@@ -75,7 +76,7 @@ export function MyShots({ userId }: { userId: string }) {
       <h1>My Shots</h1>
       {shots && <p aria-live="polite">{shots.length} saved {shots.length === 1 ? 'shot' : 'shots'}</p>}
     </header>
-    {!shots && !error && <p role="status">Loading favourite shots…</p>}
+    {!shots && !error && <PuleLoading label="Loading favourite shots" />}
     {error && <div role="alert"><p>My Shots could not be loaded.</p>
       <button type="button" className="button button-secondary"
         onClick={() => { setError(false); setAttempt(n => n + 1) }}>Try again</button>

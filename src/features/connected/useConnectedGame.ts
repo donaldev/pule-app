@@ -58,13 +58,15 @@ export function useConnectedGame(userId: string, sessionId: string) {
   const [resolvedPlayers,setResolvedPlayers] = useState<string[]>([])
   const [playerContexts, setPlayerContexts] = useState<Awaited<ReturnType<typeof listPlayerContexts>>>([])
   const [optionsGroup, setOptionsGroup] = useState('')
+  const [destinationGroup, setDestinationGroup] = useState('')
   const [loadedGroup, setLoadedGroup] = useState('')
   const [options, setOptions] = useState<Awaited<ReturnType<typeof getSetupOptions>> | null>(null)
   const [sessions, setSessions] = useState<Awaited<ReturnType<typeof listSessions>>>([])
+  const [standingsGroup, setStandingsGroup] = useState('')
   const [standings, setStandings] = useState<Standing[]>([])
   const [state, setState] = useState<SessionState | null>(null)
   const [loading, setLoading] = useState(true)
-  const [sessionLoading, setSessionLoading] = useState(false)
+  const [sessionLoading, setSessionLoading] = useState(!!sessionId)
   const [listsLoading, setListsLoading] = useState(false)
   useEffect(() => {
     let live = true
@@ -99,9 +101,14 @@ export function useConnectedGame(userId: string, sessionId: string) {
     let request=0
     const load=()=>{
       const current=++request
-      return Promise.all([getSetupOptions(groupId),listSessions(groupId),getStandings(groupId)]).then(([o,s,t])=>{
-        if(live&&current===request){setOptions(o);setSessions(s);setStandings(t);setOptionsGroup(groupId)}
-      }).catch(e=>{if(live&&current===request){setSessions([]);setError(errorMessage(e))}}).finally(()=>{if(live&&current===request){setListsLoading(false);setLoadedGroup(groupId)}})
+      const essentials = Promise.all([getSetupOptions(groupId),listSessions(groupId)]).then(([o,s])=>{
+        if(live&&current===request){setOptions(o);setSessions(s);setOptionsGroup(groupId)}
+      }).catch(e=>{if(live&&current===request){setSessions([]);setError(errorMessage(e))}})
+        .finally(()=>{if(live&&current===request)setDestinationGroup(groupId)})
+      const rankings = getStandings(groupId).then(t=>{
+        if(live&&current===request){setStandings(t);setStandingsGroup(groupId)}
+      }).catch(e=>{if(live&&current===request)setError(errorMessage(e))})
+      return Promise.all([essentials,rankings]).finally(()=>{if(live&&current===request){setListsLoading(false);setLoadedGroup(groupId)}})
     }
     void load()
     const recheck=()=>{if(document.visibilityState==='visible'){setListsLoading(true);void load()}}
@@ -188,8 +195,8 @@ export function useConnectedGame(userId: string, sessionId: string) {
   const role = memberships?.find(x => x.group_id === groupId)?.role
   return {
     userId, groups, groupId, playerContexts, matchupCatalog, resolvedPlayers, resolvedGroupId, memberships, role, options: optionsGroup === groupId ? options : null,
-    sessions: optionsGroup === groupId && !listsLoading ? sessions : [], standings: optionsGroup === groupId ? standings : [],
-    state, loading, sessionLoading, listsLoading: listsLoading || (!!groupId && loadedGroup !== groupId),
+    sessions: optionsGroup === groupId ? sessions : [], standings: standingsGroup === groupId ? standings : [],
+    state, loading, sessionLoading, destinationLoading: !!groupId && destinationGroup !== groupId, listsLoading: listsLoading || (!!groupId && loadedGroup !== groupId),
     ready, busy, intent, error, notice, lookupNotice, checkingSaved, checkSaved, scoring, setup, refresh, recoveryProblem, retryRecovery, dismissNotifications, checkRemovedMatch, actionError,
     inputBlocked: busy || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),
     blocked: !ready || busy || !!intent || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),

@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { activeNavigation, historyReturnPath, matchSessionId, nextMatchLocation } from './matchNavigation'
 import { AppUpdateStatus } from '../pwa/AppUpdateStatus'
+import { PuleLoading } from '../components/ui/PuleLoading'
 import { Icon, type IconName } from '../components/ui/Icon'
 const GuestEmailClaimPrompt = lazy(() => import('../features/identity/IdentityViews').then(m => ({default:m.GuestEmailClaimPrompt})))
 const AccountPage = lazy(() => import('../features/identity/IdentityViews').then(m => ({default:m.AccountPage})))
@@ -58,7 +59,7 @@ export default function App() {
     }
     return () => { live = false; unsubscribe() }
   }, [])
-  if (!ready) return <div className="connected-auth-shell"><span className="wordmark">pule<span>●</span></span><p role="status" className="muted mt-6">Restoring your account…</p></div>
+  if (!ready) return <PuleLoading launch />
   if (!session) return <div className="connected-auth-shell"><a className="wordmark" href="#/home">pule<span>●</span></a><AuthScreen initialError={error} /></div>
   return <ConnectedApp key={session.user.id} session={session} />
 }
@@ -72,16 +73,23 @@ function RecoveryStoragePanel({game}:{game:ConnectedGame}) {
   </details>}{error&&<p role="alert">{error}</p>}</section>
 }
 
+function LaunchReady({ onReady }: { onReady: () => void }) {
+  useEffect(() => { onReady() }, [onReady])
+  return null
+}
+
 function ConnectedApp({ session }: { session: Session }) {
   const {route,origin} = useRoute()
   const sessionId = matchSessionId(route)
   const game = useConnectedGame(session.user.id, sessionId)
   const main = useRef<HTMLElement>(null)
+  const [launched, setLaunched] = useState(false)
+  const markLaunched = useCallback(() => setLaunched(true), [])
   const [accountError, setAccountError] = useState('')
   const {dismissNotifications}=game
   useEffect(()=>{dismissNotifications()},[route,dismissNotifications])
   useEffect(()=>{const clear=()=>setAccountError('');window.addEventListener('hashchange',clear);return()=>window.removeEventListener('hashchange',clear)},[])
-  useEffect(() => { main.current?.focus() }, [route])
+  useEffect(() => { if (launched) main.current?.focus() }, [route, launched])
   const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
     const change = () => setOnline(navigator.onLine)
@@ -89,6 +97,9 @@ function ConnectedApp({ session }: { session: Session }) {
     return () => { window.removeEventListener('online', change); window.removeEventListener('offline', change) }
   }, [])
   const live = !!sessionId
+  const needsMatchData = live || ['/home', '/play', '/setup', '/group-settings'].includes(route) || route.startsWith('/matches')
+  const starting = !launched && online
+    && (game.loading || (needsMatchData && game.destinationLoading) || (live && !game.state && game.sessionLoading))
   const activeTab=activeNavigation(route,game.state?.session.id===sessionId?game.state.session.status:undefined,origin)
   const nav = navigation.map(n => <a key={n.to} href={`#${n.to}`} className={activeTab===n.to?'active':''} aria-current={activeTab===n.to?'page':undefined}><Icon name={n.icon} /><span>{n.title}</span></a>)
   async function logout() {
@@ -97,16 +108,17 @@ function ConnectedApp({ session }: { session: Session }) {
     setAccountError('')
     try { await signOut() } catch (e) { setAccountError(errorMessage(e)) }
   }
-  return <div className="app-shell connected-app">
+  if (starting) return <PuleLoading launch />
+  return <div className="app-shell connected-app" data-launched={launched}>
     <a className="skip-link" href="#main" onClick={e => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
     <aside className="sidebar"><a className="wordmark" href="#/home">pule<span>●</span></a><nav aria-label="Main navigation">{nav}</nav></aside>
     <div className="workspace"><header className="topbar"><a className="wordmark mobile-logo" href="#/home">pule<span>●</span></a><a className="text-button header-account" href="#/account">Account</a></header>
 
       {!online && !game.intent && <div className="notice notice-warning" role="status">You’re offline. Connect to the internet to save scores.</div>}
       <main id="main" className={`main-content ${live ? 'main-live' : ''}`} tabIndex={-1} ref={main}>
-        <PlayerInitialization game={game} route={route} claimPrompt={<Suspense fallback={null}><GuestEmailClaimPrompt game={game}/></Suspense>}>
+        <PlayerInitialization game={game} route={route} launch={!launched} claimPrompt={<Suspense fallback={null}><GuestEmailClaimPrompt game={game}/></Suspense>}>
         {!live&&!route.startsWith('/claim/')&&!game.loading&&!game.matchupCatalog?.player_id&&<Suspense fallback={null}><GuestEmailClaimPrompt game={game}/></Suspense>}
-        <Suspense fallback={<p role="status">Loading…</p>}>{game.loading && !['/home','/account','/account/replays','/account/shots'].includes(route) && !route.startsWith('/matches') ? <p role="status">Loading your matches…</p> : route === '/account/shots' ? <MyShots key={session.user.id} userId={session.user.id} /> : route === '/account/replays' ? <MyReplays userId={session.user.id} /> : route === '/account' ?
+        <Suspense fallback={<PuleLoading launch={!launched} />}>{game.loading && !['/home','/account','/account/replays','/account/shots'].includes(route) && !route.startsWith('/matches') ? <PuleLoading label="Loading matches" /> : route === '/account/shots' ? <MyShots key={session.user.id} userId={session.user.id} /> : route === '/account/replays' ? <MyReplays userId={session.user.id} /> : route === '/account' ?
           <AccountPage key={game.groupId} game={game} email={session.user.email}
             updates={<AppUpdateStatus protectedWork={game.busy||!!game.intent||!!game.recoveryProblem||!game.ready||game.state?.session.status==='active'}/>}
             recovery={(game.recoveryProblem || game.intent) ? <details className="recovery-details"><summary>Local save recovery</summary>{game.recoveryProblem?<RecoveryStoragePanel game={game}/>:<><p>Your original saved request is retained.</p><button className="text-button" disabled={game.busy} onClick={()=>void game.checkSaved()}>Check saved status</button>{game.lookupNotice&&<p role="status">{game.lookupNotice}</p>}{game.intent?.name==='remove_match'&&<button className="text-button" disabled={game.busy} onClick={()=>void game.checkRemovedMatch()}>Check whether the match was removed</button>}{game.intent&&['pending','uncertain'].includes(game.intent.status)&&<button className="text-button" disabled={game.busy} onClick={()=>{if(window.confirm('Resend the original saved action? This can change match data if it has not already been saved.'))void game.retry()}}>Resend original action</button>}{game.intent&&['conflict','rejected'].includes(game.intent.status)&&<button className="text-button" disabled={game.busy} onClick={()=>{if(window.confirm('Remove this rejected local request and refresh?'))void game.discardRejected()}}>Clear rejected request</button>}</>}</details> : undefined}
@@ -121,6 +133,7 @@ function ConnectedApp({ session }: { session: Session }) {
           : ['/stats','/stats/personal','/standings'].includes(route) ? <StandingsView key={game.groupId+route} game={game} personal={route==='/stats/personal'} />
           : <>{game.sessions.some(s => s.status === 'active') && <section className="resume-nights" aria-label="Your active match nights">{game.sessions.filter(s => s.status === 'active').map(s => <a className="connected-match-row" key={s.id} href={`#/session/${s.id}`}><div><strong>Resume match night</strong><p className="annotation">{displayDate(s.occurred_on)} · {game.options?.venues.find(v => v.id === s.venue_id)?.display_name ?? 'Match night'}</p></div><Icon name="arrow" /></a>)}</section>}<NightSetup key={game.groupId} game={game} /></>}
 
+          {!launched && <LaunchReady onReady={markLaunched} />}
         </Suspense>
         </PlayerInitialization>
       </main>

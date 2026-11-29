@@ -20,6 +20,7 @@ const downloadFrameReplay=async()=>{};
 const replayPlaybackLinkSeconds=300;
 const useReplayShotCounts=()=>globalThis.archive.shotCounts;
 const getReplayTableCalibration=async()=>null;
+const PuleLoading='PuleLoading';
 const ReplayControls='ReplayControls',ReplayOptions='ReplayOptions',ReplayShots='ReplayShots';
 const originalView={x:0,y:0,scale:1};
 

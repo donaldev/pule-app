@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import { Icon } from '../../components/ui/Icon'
 import { Modal } from '../../components/ui/Primitives'
 import type { MyShot, ReplayMatch } from '../../data/remote/database.types'
@@ -76,6 +77,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
   const [region, setRegion] = useState<{ path: string; points: Point[] | null }>()
   const [original, setOriginal] = useState(false)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
+  const [reviewOverlay, setReviewOverlay] = useState<HTMLDivElement | null>(null)
   const [shotOverlay, setShotOverlay] = useState<HTMLDivElement | null>(null)
   const [aspect, setAspect] = useState<number>()
   const swipe = useRef<((direction: number) => void) | null>(null)
@@ -328,8 +330,9 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
             </div>}
             {playingShots && !isReview && <button type="button" className="replay-fullscreen-button replay-gallery-back"
               aria-label="Back to shot gallery" onClick={openGallery}><Icon name="back" /></button>}
+            {isReview && <div className="review-video-controls" ref={setReviewOverlay} />}
             {(playback.message || playback.error) && <div className="replay-stage-status">
-              {playback.message && <p role="status">{playback.message}</p>}
+              {playback.message && (playback.message.startsWith('Tap Play') ? <p role="status">{playback.message}</p> : <PuleLoading label={playback.message} />)}
               {playback.error && <><p role="alert">{playback.error}</p>
                 <button type="button" className="button" onClick={() => transport.current?.retry()}>Retry playback</button></>}
             </div>}
@@ -349,7 +352,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
         {openedShots && <ReplayShots userId={userId} frameId={replay.frame_id} path={path} transport={transport}
           playbackState={playback} active={showShots} canReview={!!onDeleted}
           duration={duration} position={position} sign={sign} frameNumber={replay.frame_number}
-          overlay={shotOverlay} onReviewing={reviewMode} swipe={swipe} playingShots={playingShots}
+          overlay={shotOverlay} reviewOverlay={reviewOverlay} onReviewing={reviewMode} swipe={swipe} playingShots={playingShots}
           onPlay={() => {
             rememberGallery()
             reveal()

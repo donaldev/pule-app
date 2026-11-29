@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { createPortal } from 'react-dom'
 import type { RejectedReplayShot, ReplayShot, ReplayShotAction } from '../../data/remote/database.types'
 import { getReplayShotWorkspace, listRejectedReplayShots, resetReplayShotReview, reviewReplayShot, setReplayShotFavourite } from '../../data/remote/replayService'
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import { Icon } from '../../components/ui/Icon'
 import { ReplayControls, ReplayOptions } from './ReplayControls'
 import { replayHaptic, useReplayNotice } from './replayFeedback'
@@ -14,12 +15,12 @@ import type { createReplayPlayback, PlaybackState } from './replayPlayback'
 const boundsOf = (shot: ReplayShot | RejectedReplayShot): ShotBounds => ({ start: shot.effective_replay_start_ms, end: shot.effective_replay_end_ms })
 
 export function ReplayShots({ userId, frameId, frameNumber, path, transport, playbackState,
-  active, canReview, duration, position, sign, overlay, onReviewing, swipe, playingShots, onPlay, loop, onToggleLoop, options, onFullReplay }: {
+  active, canReview, duration, position, sign, overlay, reviewOverlay, onReviewing, swipe, playingShots, onPlay, loop, onToggleLoop, options, onFullReplay }: {
   userId: string; frameId: string; frameNumber: number; path: string
   transport: RefObject<ReturnType<typeof createReplayPlayback> | null>
   playbackState: PlaybackState; active: boolean; canReview: boolean
   duration: number; position: number; sign: () => Promise<string>
-  overlay: HTMLDivElement | null; onReviewing: (reviewing: boolean) => void
+  overlay: HTMLDivElement | null; reviewOverlay: HTMLDivElement | null; onReviewing: (reviewing: boolean) => void
   swipe: RefObject<((direction: number) => void) | null>
   onFullReplay: () => void
   playingShots: boolean; onPlay: () => void; loop: boolean; onToggleLoop: () => void; options: ReactNode
@@ -321,11 +322,19 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       </>}
       status={<>{(exporting || notice) && <p className="replay-feedback" role="status">{exporting ? 'Preparing download…' : notice}</p>}{error && <p role="alert">{error}</p>}</>} />, overlay)
 
+  const reviewPlay = mode === 'review' && current && reviewOverlay && createPortal(
+    <button type="button" className="replay-media-icon review-play-toggle" disabled={!playbackState.ready || busy}
+      aria-label={playbackState.playing ? 'Pause candidate' : 'Play candidate'}
+      onClick={() => transport.current?.toggle(boundsOf(current), true)}>
+      <Icon name={playbackState.playing ? 'pause' : 'play'} />
+    </button>, reviewOverlay)
+
   return <section hidden={!active || (playingShots && !reviewing)} className="replay-workspace" aria-label={reviewing ? 'Shot review' : 'Shots'}>
     {immersiveControls}
+    {reviewPlay}
     {error && <div className="shot-feedback"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" disabled={busy} onClick={reload}>Reload shots</button></div>}
-    {!shots && !error && <p role="status">Loading shots…</p>}
+    {!shots && !error && <PuleLoading label="Loading shots" />}
 
     {mode === 'edit' && current ? <ShotEditor key={current.candidate_key} shot={current} number={number} busy={busy}
       onScrub={ms => transport.current?.seek(ms, undefined, true)} onPreview={bounds => transport.current?.seek(bounds.start, bounds.end)}
@@ -351,7 +360,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
           requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
         }}>Back to review</button>
         {message && <p role="status">{message}</p>}
-        {!rejected && !error && <p role="status">Loading rejected shots…</p>}
+        {!rejected && !error && <PuleLoading label="Loading rejected shots" />}
         {rejected?.length === 0 && <p>No rejected shots.</p>}
         {!!rejected?.length && <ul>
           {rejected.map(shot => <li key={shot.candidate_key}>
@@ -379,39 +388,33 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
         <button type="button" className="button" disabled={busy} onClick={() => void review(current, 'accept')}>Keep</button>
         <button type="button" className="button button-secondary replay-reject" disabled={busy} onClick={() => void review(current, 'reject')}>Reject</button>
       </div>}
-      {reviewing && !!shots?.length && <div className="shot-transport">
-        <button type="button" className="button button-secondary" disabled={busy || index <= 0}
-          onClick={() => select(playlist[index - 1])} aria-label="Previous candidate"><Icon name="previous" /></button>
-        <button type="button" className="button button-secondary" disabled={!playbackState.ready || !playlist.length}
-          aria-label={playbackState.playing ? 'Pause candidate' : 'Play candidate'}
-          onClick={() => current ? transport.current?.toggle(boundsOf(current), reviewing) : select(playlist[0])}>
-          <Icon name={playbackState.playing ? 'pause' : 'play'} />
-        </button>
-        <button type="button" className="button button-secondary" disabled={busy || index >= playlist.length - 1}
-          onClick={() => select(playlist[index + 1])} aria-label="Next candidate"><Icon name="next" /></button>
-      </div>}
-
       {reviewing ? <>
-        {current && <div className="shot-review-adjust"><button type="button" className="button button-secondary" disabled={busy || !playbackState.ready}
-            onClick={() => { select(current, false); setMode('edit') }}>Adjust Clip</button>
-        </div>}
-        {!current && <p>{outstanding ? 'Choose Next to continue reviewing.' : 'All candidates have been reviewed.'}</p>}
-        <div className="shot-review-finish">
-          <p role="status">{message}</p>
+        <div className="review-secondary-actions">
+          {!!shots?.length && <>
+            <button type="button" className="button button-secondary" disabled={busy || index <= 0}
+              onClick={() => select(playlist[index - 1])} aria-label="Previous candidate"><Icon name="previous" /></button>
+            <button type="button" className="button button-secondary" disabled={busy || index >= playlist.length - 1}
+              onClick={() => select(playlist[index + 1])} aria-label="Next candidate"><Icon name="next" /></button>
+          </>}
+          {current && <button type="button" className="button button-secondary" disabled={busy || !playbackState.ready}
+            onClick={() => { select(current, false); setMode('edit') }}>Adjust Clip</button>}
           {undo && <button type="button" className="button button-secondary" disabled={busy}
-            onClick={() => void review(undo.shot, undo.action)}>Undo</button>}
+            onClick={() => void review(undo.shot, undo.action)}><Icon name="undo" size={16} />Undo</button>}
         </div>
+        {!current && <p>{outstanding ? 'Choose Next to continue reviewing.' : 'All candidates have been reviewed.'}</p>}
+        {message && <p className="review-feedback" role="status">{message}</p>}
       </> : <>
         {!!ready.length && active && <ShotCollection shots={ready} selected={selected}
           onSelect={shot => { onPlay(); select(shot) }} sign={sign} visible={!playingShots} />}
         {message && <p role="status">{message}</p>}
         {shots && !ready.length && <div className="shot-gallery-empty">
           <p>{rejectedCount && !original.length ? 'All candidates have been rejected.' : 'No shots are ready to watch.'}</p>
+          {canReview && rejectedCount > 0 && <button type="button" className="button recover-shots" disabled={busy} onClick={openRejected}>Review rejected shots</button>}
           <button type="button" className="button button-secondary" onClick={onFullReplay}>Watch full replay</button>
         </div>}
       </>}
       {canReview && shots && (reviewed > 0 || rejectedCount > 0) && <div className="shot-review-tools">
-        {rejectedCount > 0 && <button type="button" className="button button-secondary" disabled={busy} onClick={openRejected}>Rejected shots ({rejectedCount})</button>}
+        {rejectedCount > 0 && (reviewing || ready.length > 0) && <button type="button" className="button button-secondary" disabled={busy} onClick={openRejected}>Rejected shots ({rejectedCount})</button>}
         {reviewed > 0 && <button type="button" className="button button-secondary replay-reset-review" disabled={busy}
           onClick={() => void recoverReview()}>Reset review</button>}
       </div>}

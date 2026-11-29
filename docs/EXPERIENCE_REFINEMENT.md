@@ -278,6 +278,21 @@ record and any edited boundaries remain attached to the candidate.
 The recovery controls require Supabase migration `202611290001`.
 The Soho production audit was read-only. Both candidates remain rejected.
 
+### Final Shots and branded startup
+
+- [x] Apply migration `202611290001` and publish review recovery.
+- [x] Put a prominent recovery action in the all-rejected gallery for authorised reviewers.
+- [x] Compact the review controls, place Play/Pause on the video and replace the progress bar with muted brass.
+- [x] Simplify Account separators while retaining control and keyboard focus boundaries.
+- [x] Use the Pule wordmark and a reusable reduced-motion-aware cue animation for launch and appropriate loading states.
+- [ ] Physically verify golden-break restoration for Soho, 25 October 2026, Frame 10.
+- [ ] Confirm final visual acceptance on physical Android.
+- [ ] Verify longer shot buffers in new real-world recordings.
+- [ ] Adaptively extend shots once reliable continued ball-motion detection is available.
+
+The Android individual MP4 sharing verification remains complete.
+[Stats & App Experience](STATS_EXPERIENCE.md) is the next planned milestone.
+
 ## Deferred future ideas
 
 These ideas are outside the current milestone implementation.
