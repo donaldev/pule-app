@@ -78,6 +78,14 @@ still rolling beyond the new tail. Phase 1 uses fixed padding.
 
 ## Phase 2 — Immersive review and Table Focus
 
+Production is serving commit `848a48b` after Supabase migration
+`202611280002`. The live build includes the review player, Table Focus,
+signed URL recovery and the existing MP4 exporter. The migration audit found
+no changes to published replay records, storage references, shot boundaries,
+reviews, favourites or access policies. Four indexed historical replays have
+stored calibration. Replays without valid calibration use Original view.
+[Cloudflare Pages deployment](https://dash.cloudflare.com/?to=/0b582c39aad4b61b13f4728c59299bb7/pages/view/pule-app/0a8f7c06-c11c-4353-9569-2c0c76da58fe)
+
 - [x] Dedicated immersive review experience with substantially larger video.
 - [x] Maximise available screen space for footage.
 - [x] Automatically play and continuously loop each candidate.
