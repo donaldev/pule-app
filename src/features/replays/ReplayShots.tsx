@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import type { ReplayShot, ReplayShotAction } from '../../data/remote/database.types'
-import { getReplayShotWorkspace, reviewReplayShot, setReplayShotFavourite } from '../../data/remote/replayService'
+import type { RejectedReplayShot, ReplayShot, ReplayShotAction } from '../../data/remote/database.types'
+import { getReplayShotWorkspace, listRejectedReplayShots, resetReplayShotReview, reviewReplayShot, setReplayShotFavourite } from '../../data/remote/replayService'
 import { Icon } from '../../components/ui/Icon'
 import { ReplayControls, ReplayOptions } from './ReplayControls'
 import { replayHaptic, useReplayNotice } from './replayFeedback'
@@ -11,19 +11,22 @@ import { ShotCollection } from './ShotCollection'
 import { replayBounds, type ShotBounds } from './shotTimeline'
 import type { createReplayPlayback, PlaybackState } from './replayPlayback'
 
-const boundsOf = (shot: ReplayShot): ShotBounds => ({ start: shot.effective_replay_start_ms, end: shot.effective_replay_end_ms })
+const boundsOf = (shot: ReplayShot | RejectedReplayShot): ShotBounds => ({ start: shot.effective_replay_start_ms, end: shot.effective_replay_end_ms })
 
 export function ReplayShots({ userId, frameId, frameNumber, path, transport, playbackState,
-  active, canReview, duration, position, sign, overlay, onReviewing, swipe, playingShots, onPlay, loop, onToggleLoop, options }: {
+  active, canReview, duration, position, sign, overlay, onReviewing, swipe, playingShots, onPlay, loop, onToggleLoop, options, onFullReplay }: {
   userId: string; frameId: string; frameNumber: number; path: string
   transport: RefObject<ReturnType<typeof createReplayPlayback> | null>
   playbackState: PlaybackState; active: boolean; canReview: boolean
   duration: number; position: number; sign: () => Promise<string>
   overlay: HTMLDivElement | null; onReviewing: (reviewing: boolean) => void
   swipe: RefObject<((direction: number) => void) | null>
+  onFullReplay: () => void
   playingShots: boolean; onPlay: () => void; loop: boolean; onToggleLoop: () => void; options: ReactNode
 }) {
   const [shots, setShots] = useState<ReplayShot[] | null>(null)
+  const [rejected, setRejected] = useState<RejectedReplayShot[]>()
+  const [showRejected, setShowRejected] = useState(false)
   const [rejectedCount, setRejectedCount] = useState(0)
   const [favouritesAvailable, setFavouritesAvailable] = useState(false)
   const [selected, setSelected] = useState<string>()
@@ -59,7 +62,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     .sort((a, b) => boundsOf(a).start - boundsOf(b).start || a.shot_number - b.shot_number), [original])
   const reviewing = mode !== 'view'
   const playlist = reviewing ? original : ready
-  const current = playlist.find(shot => shot.candidate_key === selected)
+  const current = showRejected ? undefined : playlist.find(shot => shot.candidate_key === selected)
   const index = current ? playlist.indexOf(current) : -1
   const outstanding = original.filter(shot => !shot.accepted).length
   const awaiting = original.filter(shot => shot.confidence === 'possible' && !shot.accepted).length
@@ -76,7 +79,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
   }, [transport, mode, loop, ready, swipe])
 
   useEffect(() => {
-    if (!active || (mode !== 'review' && (reviewing || !playingShots)) || (reviewing && busy)) return
+    if (!active || (mode !== 'review' && (reviewing || !playingShots)) || (reviewing && (busy || showRejected))) return
     swipe.current = direction => {
       if (!direction) {
         if (current && mode === 'review') transport.current?.toggle(boundsOf(current), true)
@@ -86,7 +89,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       if (shot) select(shot)
     }
     return () => { swipe.current = null }
-  }, [active, mode, reviewing, playingShots, busy, current, index, playlist, swipe, select, transport])
+  }, [active, mode, reviewing, playingShots, busy, showRejected, current, index, playlist, swipe, select, transport])
 
   useEffect(() => {
     if (active && playingShots && !reviewing && current) {
@@ -99,6 +102,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     gallerySelection.current = selected
     onReviewing(true)
     setMode('review')
+    setShowRejected(false)
     setMessage('')
     select(original.find(s => !s.accepted) ?? original[0], true, true)
     requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
@@ -106,6 +110,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
 
   function finishReview() {
     onReviewing(false)
+    setShowRejected(false)
     setMode('view')
     setUndo(undefined)
     setMessage('')
@@ -121,8 +126,61 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     setUndo(undefined)
     setSelected(undefined)
     onReviewing(false)
+    setShowRejected(false)
     setMode('view')
     setAttempt(n => n + 1)
+  }
+
+  useEffect(() => {
+    if (!active || !canReview || !showRejected) return
+    const controller = new AbortController()
+    listRejectedReplayShots(userId, frameId, path, controller.signal).then(rows => {
+      if (!controller.signal.aborted) setRejected(rows)
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Rejected shots could not be loaded.')
+    })
+    return () => controller.abort()
+  }, [active, canReview, showRejected, userId, frameId, path, attempt])
+
+  function openRejected() {
+    if (!reviewing) startReview()
+    transport.current?.stop()
+    setSelected(undefined)
+    setRejected(undefined)
+    setError('')
+    setMessage('')
+    setShowRejected(true)
+    requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+  }
+
+  async function recoverReview(shot?: RejectedReplayShot) {
+    if (!canReview || saving.current) return
+    if (!shot && !window.confirm('Reset this review? Kept and rejected decisions will be cleared. Saved clip boundaries and favourites will stay.')) return
+    saving.current = true
+    setBusy(true)
+    setError('')
+    try {
+      if (shot) {
+        await reviewReplayShot(userId, frameId, shot, 'restore')
+        if (selected === shot.candidate_key) {
+          transport.current?.stop()
+          setSelected(undefined)
+        }
+        setRejected(rows => rows?.filter(row => row.candidate_key !== shot.candidate_key))
+        setMessage('Shot restored.')
+      } else {
+        await resetReplayShotReview(userId, frameId, path)
+        finishReview()
+        setMessage('Review reset. Saved clip boundaries were kept.')
+      }
+      setUndo(undefined)
+      setAttempt(n => n + 1)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The review change could not be confirmed.')
+    } finally {
+      saving.current = false
+      setBusy(false)
+    }
   }
 
   function advance(shot: ReplayShot) {
@@ -268,7 +326,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
     {error && <div className="shot-feedback"><p role="alert">{error}</p>
       <button type="button" className="button button-secondary" disabled={busy} onClick={reload}>Reload shots</button></div>}
     {!shots && !error && <p role="status">Loading shots…</p>}
-    {shots && !total && <p>Watch the full replay.</p>}
+
     {mode === 'edit' && current ? <ShotEditor key={current.candidate_key} shot={current} number={number} busy={busy}
       onScrub={ms => transport.current?.seek(ms, undefined, true)} onPreview={bounds => transport.current?.seek(bounds.start, bounds.end)}
       onSave={bounds => void review(current, 'edit', bounds)} onCancel={() => {
@@ -277,7 +335,7 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       }} /> : <>
       {!!total && <header className="shot-workspace-heading">
         <div>
-          <h3 ref={heading} tabIndex={-1}>{reviewing ? 'Review shots' : 'Shot gallery'}</h3>
+          <h3 ref={heading} tabIndex={-1}>{showRejected ? 'Rejected shots' : reviewing ? 'Review shots' : 'Shot gallery'}</h3>
           <p>{reviewing ? `${reviewed} of ${total} reviewed` : `${ready.length} ${ready.length === 1 ? 'shot' : 'shots'}${canReview && awaiting ? ` · ${awaiting} awaiting review` : ''}`}</p>
         </div>
         {reviewing && <button type="button" className="button button-secondary shot-review-done" disabled={busy} onClick={finishReview}>Done</button>}
@@ -285,6 +343,34 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
           onClick={startReview}>{outstanding ? 'Review Shots' : 'Edit Shots'}</button>}
       </header>}
 
+      {showRejected ? <div className="rejected-shot-panel">
+        <button type="button" className="button button-secondary" disabled={busy} onClick={() => {
+          setShowRejected(false)
+          setMessage('')
+          select(original.find(shot => !shot.accepted) ?? original[0])
+          requestAnimationFrame(() => heading.current?.focus({ preventScroll: true }))
+        }}>Back to review</button>
+        {message && <p role="status">{message}</p>}
+        {!rejected && !error && <p role="status">Loading rejected shots…</p>}
+        {rejected?.length === 0 && <p>No rejected shots.</p>}
+        {!!rejected?.length && <ul>
+          {rejected.map(shot => <li key={shot.candidate_key}>
+            <span>Candidate {shot.shot_number}</span>
+            <button type="button" className="replay-icon-action" disabled={!playbackState.ready || busy}
+              aria-label={`${selected === shot.candidate_key && playbackState.playing ? 'Pause' : 'Preview'} candidate ${shot.shot_number}`}
+              onClick={() => {
+                const bounds = boundsOf(shot)
+                if (selected === shot.candidate_key) transport.current?.toggle(bounds, true)
+                else {
+                  setSelected(shot.candidate_key)
+                  transport.current?.seek(bounds.start, bounds.end, false, bounds.start)
+                }
+              }}><Icon name={selected === shot.candidate_key && playbackState.playing ? 'pause' : 'play'} /></button>
+            <button type="button" className="button button-secondary" disabled={busy}
+              aria-label={`Restore candidate ${shot.shot_number}`} onClick={() => void recoverReview(shot)}>Restore</button>
+          </li>)}
+        </ul>}
+      </div> : <>
       {reviewing && <progress className="shot-review-progress" aria-label="Shot review progress" value={reviewed} max={total || 1} />}
       {current && reviewing && <p className="shot-review-position">
         Candidate {current.shot_number} <span>{current.accepted ? 'Kept' : current.confidence === 'high' ? 'High confidence' : 'Possible shot'}</span>
@@ -295,13 +381,14 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       </div>}
       {reviewing && !!shots?.length && <div className="shot-transport">
         <button type="button" className="button button-secondary" disabled={busy || index <= 0}
-          onClick={() => select(playlist[index - 1])}>Previous</button>
-        <button type="button" className="button" disabled={!playbackState.ready || !playlist.length}
+          onClick={() => select(playlist[index - 1])} aria-label="Previous candidate"><Icon name="previous" /></button>
+        <button type="button" className="button button-secondary" disabled={!playbackState.ready || !playlist.length}
+          aria-label={playbackState.playing ? 'Pause candidate' : 'Play candidate'}
           onClick={() => current ? transport.current?.toggle(boundsOf(current), reviewing) : select(playlist[0])}>
-          {playbackState.playing ? 'Pause' : 'Play shot'}
+          <Icon name={playbackState.playing ? 'pause' : 'play'} />
         </button>
         <button type="button" className="button button-secondary" disabled={busy || index >= playlist.length - 1}
-          onClick={() => select(playlist[index + 1])}>Next</button>
+          onClick={() => select(playlist[index + 1])} aria-label="Next candidate"><Icon name="next" /></button>
       </div>}
 
       {reviewing ? <>
@@ -317,7 +404,17 @@ export function ReplayShots({ userId, frameId, frameNumber, path, transport, pla
       </> : <>
         {!!ready.length && active && <ShotCollection shots={ready} selected={selected}
           onSelect={shot => { onPlay(); select(shot) }} sign={sign} visible={!playingShots} />}
-        {!!total && !ready.length && <p>No shots are ready to watch yet.</p>}
+        {message && <p role="status">{message}</p>}
+        {shots && !ready.length && <div className="shot-gallery-empty">
+          <p>{rejectedCount && !original.length ? 'All candidates have been rejected.' : 'No shots are ready to watch.'}</p>
+          <button type="button" className="button button-secondary" onClick={onFullReplay}>Watch full replay</button>
+        </div>}
+      </>}
+      {canReview && shots && (reviewed > 0 || rejectedCount > 0) && <div className="shot-review-tools">
+        {rejectedCount > 0 && <button type="button" className="button button-secondary" disabled={busy} onClick={openRejected}>Rejected shots ({rejectedCount})</button>}
+        {reviewed > 0 && <button type="button" className="button button-secondary replay-reset-review" disabled={busy}
+          onClick={() => void recoverReview()}>Reset review</button>}
+      </div>}
       </>}
     </>}
   </section>

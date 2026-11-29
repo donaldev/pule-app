@@ -35,6 +35,8 @@ export interface ReplayShot {
   effective_replay_start_ms: number; effective_replay_end_ms: number
   edit_needs_review: boolean
 }
+export type RejectedReplayShot = Pick<ReplayShot, 'storage_path' | 'candidate_key' | 'shot_number' | 'revision'
+  | 'effective_replay_start_ms' | 'effective_replay_end_ms'>
 export type ReplayShotAction = 'accept' | 'unaccept' | 'reject' | 'restore' | 'edit' | 'reset_bounds'
 export type MyShot = ReplayShot & ReplayMatch & { frame_id: UUID; frame_number: number; opponent: string | null }
 export interface ReplayMatch {
@@ -91,6 +93,8 @@ export interface Database {
       set_frame_replay_shot_favourite: {
         Args: { p_frame: UUID; p_path: string; p_candidate: string; p_favourite: boolean }; Returns: boolean
       }
+      list_rejected_replay_shots: { Args: { p_frame: UUID; p_path: string }; Returns: RejectedReplayShot[] }
+      reset_replay_shot_review: { Args: { p_frame: UUID; p_path: string }; Returns: number }
       list_frame_replay_shots: { Args: { p_frame: UUID }; Returns: ReplayShot[] }
       review_frame_replay_shot: {
         Args: { p_frame: UUID; p_path: string; p_candidate: string; p_revision: number; p_action: ReplayShotAction; p_start_ms?: number; p_end_ms?: number }

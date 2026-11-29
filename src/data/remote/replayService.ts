@@ -94,7 +94,7 @@ export async function listReplayShots(userId: string, frameId: string, path: str
   return data.filter(shot => shot.storage_path === path)
 }
 
-export async function reviewReplayShot(userId: string, frameId: string, shot: ReplayShot,
+export async function reviewReplayShot(userId: string, frameId: string, shot: Pick<ReplayShot, 'storage_path' | 'candidate_key' | 'revision'>,
   action: ReplayShotAction, bounds?: { start: number; end: number }) {
   const authorization = await actorAuthorization(userId)
   const { data, error } = await getSupabase().rpc('review_frame_replay_shot', {
@@ -109,6 +109,24 @@ export async function reviewReplayShot(userId: string, frameId: string, shot: Re
   if (error?.code === '42501') throw Error('Only eligible frame participants can review shots.')
   if (error || typeof data !== 'number') throw Error('The review change could not be confirmed. Reload shots before trying again.')
   return data
+}
+
+export async function listRejectedReplayShots(userId: string, frameId: string, path: string, signal: AbortSignal) {
+  const authorization = await actorAuthorization(userId)
+  const { data, error } = await getSupabase().rpc('list_rejected_replay_shots', { p_frame: frameId, p_path: path })
+    .setHeader('Authorization', authorization).retry(false)
+    .abortSignal(AbortSignal.any([signal, AbortSignal.timeout(20_000)]))
+  await actorAuthorization(userId)
+  if (error || !Array.isArray(data)) throw Error('Rejected shots could not be loaded.')
+  return data.filter(shot => shot.storage_path === path)
+}
+
+export async function resetReplayShotReview(userId: string, frameId: string, path: string) {
+  const authorization = await actorAuthorization(userId)
+  const { data, error } = await getSupabase().rpc('reset_replay_shot_review', { p_frame: frameId, p_path: path })
+    .setHeader('Authorization', authorization).retry(false).abortSignal(AbortSignal.timeout(20_000))
+  await actorAuthorization(userId)
+  if (error || typeof data !== 'number') throw Error('Review reset could not be confirmed. Reload shots to check.')
 }
 
 export async function getReplayShotWorkspace(userId: string, frameId: string, path: string, signal: AbortSignal) {

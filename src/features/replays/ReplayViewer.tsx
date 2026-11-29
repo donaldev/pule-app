@@ -243,6 +243,13 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
     status={<>{(collectionBusy || downloadNotice) && <p className="replay-feedback" role="status">
       {collectionDownloading ? 'Preparing download…' : collectionBusy ? 'Removing favourite…' : downloadNotice}</p>}{collectionError && <p role="alert">{collectionError}</p>}</>} />
 
+  function openFullReplay() {
+    if (gallery) rememberGallery()
+    transport.current?.stop()
+    setPlayingShots(false)
+    setShowShots(false)
+  }
+
   function openGallery() {
     if (immersive) void toggleFullscreen()
     transport.current?.stop()
@@ -275,7 +282,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
     <Modal title={collection && description ? description : `Frame ${replay.frame_number} replay`} onClose={close} fullScreen>
       <div className={`replay-player${showShots ? ' replay-player-shots' : ''}`} data-finished={finished} data-review={isReview} data-gallery={gallery} data-viewer={!gallery && !isReview}>
         {!collection && !isReview && !playingShots && <div className="replay-view-switch" aria-label="Replay view" role="group">
-          <button type="button" aria-pressed={!showShots} onClick={() => { if (gallery) rememberGallery(); transport.current?.stop(); setPlayingShots(false); setShowShots(false) }}>Full replay</button>
+          <button type="button" aria-pressed={!showShots} onClick={openFullReplay}>Full replay</button>
           <button type="button" aria-pressed={showShots} onClick={() => {
             transport.current?.stop()
             setPlayingShots(false)
@@ -348,7 +355,7 @@ export function ReplayViewer({ userId, replay, description, onClose, onDeleted, 
             reveal()
             setPlayingShots(true)
             requestAnimationFrame(() => fullscreenButton.current?.focus({ preventScroll: true }))
-          }} loop={loop} onToggleLoop={toggleLoop} options={options} />}
+          }} loop={loop} onToggleLoop={toggleLoop} options={options} onFullReplay={openFullReplay} />}
       </div>
     </Modal>
     {confirmDelete && <Modal title={`Delete replay for Frame ${replay.frame_number}?`} onClose={() => { if (!removing) setConfirmDelete(false) }}>

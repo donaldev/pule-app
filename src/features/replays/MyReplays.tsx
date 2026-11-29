@@ -71,16 +71,15 @@ export function MyReplays({ userId }: { userId: string }) {
         </a></h2>
         <ul>{match.map(replay => <li key={replay.frame_id}>
           <a href={href} className="my-replays-frame">Frame {replay.frame_number}</a>
-          {replay.status === 'ready' ? <>
-            <div className="my-replays-actions">
+          {replay.status === 'ready' ?
+            <div className="replay-row-actions">
               <button type="button" className="replay-icon-action" aria-label={`Watch replay for Frame ${replay.frame_number}`} onClick={() => setPlaying({ replay, view: 'replay' })}>
                 <Icon name="play" size={18} />
               </button>
               <ReplayShotsButton counts={shotCounts?.get(replay.storage_path)} canReview={replay.can_delete} frameNumber={replay.frame_number}
                 onClick={() => setPlaying({ replay, view: 'shots' })} />
               <ReplayDownload userId={userId} replay={replay} iconOnly />
-            </div>
-          </> : <span className="my-replays-status">
+            </div> : <span className="my-replays-status">
             <Icon name={replay.status === 'queued' ? 'clock' : 'refresh'} size={16} />
             {replay.status === 'queued' ? 'Queued' : 'Creating replay'}
           </span>}

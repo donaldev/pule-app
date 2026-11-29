@@ -1166,7 +1166,6 @@
 }
 .my-replays-frame { display:flex; align-items:center; min-height:44px; margin-right:auto; color:var(--text); }
 .my-replays-status { display:inline-flex; gap:5px; align-items:center; color:var(--muted); font-size:.8rem; }
-.my-replays-actions { display:flex; gap:4px; align-items:start; }
 .replay-icon-action {
   display:inline-grid; place-items:center; flex-shrink:0; min-width:44px; min-height:44px;
   padding:0; border:1px solid transparent; border-radius:8px; background:transparent; color:var(--brass);
@@ -1659,4 +1658,33 @@
 .replay-confirm .button:not(.replay-destructive) { background:var(--brass); color:#211a12; }
 @media (prefers-reduced-motion:reduce) {
   .replay-stage-tools, .replay-favourite svg { animation:none!important; transition:none!important; }
+}
+
+/* Review actions use readable foregrounds on the dark player surface. */
+.modal.replay-screen .replay-workspace .button-secondary {
+  color:var(--replay-ivory); background:var(--replay-charcoal); border-color:#59685d;
+}
+.modal.replay-screen .shot-review-actions .button:first-child {
+  color:#211a12; background:var(--brass); border-color:var(--brass);
+}
+.modal.replay-screen .replay-workspace :is(.replay-reject,.replay-reset-review) {
+  color:#edc7b7; border-color:#775a50;
+}
+.modal.replay-screen .shot-review-done { min-inline-size:64px; font-weight:750; }
+.modal.replay-screen .shot-transport { grid-template-columns:repeat(3,44px); justify-content:start; }
+.modal.replay-screen .shot-transport .button { display:grid; place-items:center; width:44px; padding:0; }
+.rejected-shot-panel ul { padding:0; list-style:none; }
+.rejected-shot-panel li { display:grid; grid-template-columns:minmax(0,1fr) 44px auto; align-items:center; gap:5px; padding-block:4px; border-bottom:1px solid var(--line); }
+.shot-review-tools { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.shot-review-tools .button, .shot-gallery-empty .button { min-height:44px; padding-inline:10px; }
+
+.replay-row-actions { justify-content:flex-end; }
+.replay-row-actions .replay-shots-action { min-width:48px; }
+.replay-row-actions .replay-download { position:relative; }
+.replay-row-actions .replay-download :is(.replay-feedback,.replay-download-error) {
+  position:absolute; z-index:2; top:100%; right:0; width:max-content; max-width:180px;
+  margin:0; padding:4px 6px; border-radius:5px; background:#0e1510; color:#f2ebdd; font-size:.75rem;
+}
+@media (max-width:380px) {
+  .connected-app .frame-history-header:has(.replay-row-actions .replay-shots-action) { grid-template-columns:1fr; }
 }

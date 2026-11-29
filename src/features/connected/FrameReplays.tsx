@@ -8,7 +8,7 @@ import { listFrameReplays } from '../../data/remote/replayService'
 
 import { ReplayShotsButton } from '../replays/ReplayShotsButton'
 import { useReplayShotCounts } from '../replays/useReplayShotCounts'
-import { ReplayViewer } from '../replays/ReplayViewer'
+import { ReplayDownload, ReplayViewer } from '../replays/ReplayViewer'
 
 const replayPreviewLimit = 5
 const winTypes = {
@@ -90,6 +90,7 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
               <Icon name="play" size={18} />
             </button>
             {shotsAction(frame, replay)}
+            <ReplayDownload userId={userId} replay={{ ...match, ...replay, frame_number: frame.frame_number }} iconOnly />
           </div>
             : recording?.owned && recording.state === 'uploading' && <RecordingUploadAction userId={userId} frame={frame} refreshKey={`${recording.state}:${attempt}`} onManage={status => setManagedUpload({ frame, status })} onPublished={() => setAttempt(n => n + 1)} />}
         </li>)}
@@ -107,6 +108,7 @@ export function FrameReplays({ userId, sessionId, match, children, upload, descr
           <Icon name="play" size={18} />{placement === 'details' && <span>Watch replay</span>}
         </button>
         {shotsAction(frame, attached)}
+        <ReplayDownload userId={userId} replay={{ ...match, ...attached, frame_number: frame.frame_number }} iconOnly />
       </div>
       if (placement === 'row') return null
       if (import.meta.env?.VITE_FRAME_RECORDING_UPLOADS !== 'true') return <p className="annotation">Uploads unavailable in this build.</p>

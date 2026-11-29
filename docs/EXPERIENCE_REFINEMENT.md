@@ -212,6 +212,9 @@ layout still needs a visual check on a physical device.
 
 ## Phase 6 — Visual and interaction polish
 
+Production is serving commit `95499de`. The live build includes direct Table
+Focus and speed controls and the revised loop indicator. [Cloudflare Pages deployment](https://dash.cloudflare.com/?to=/0b582c39aad4b61b13f4728c59299bb7/pages/view/pule-app/d8251e8f-6d41-4286-a427-70e03e1df8f0)
+
 Reinforce the premium traditional pool hall aesthetic.
 
 Compare the suggested reference palette with the existing design tokens.
@@ -258,6 +261,22 @@ Gallery scroll is restored on return, and the active shot is brought into view
 when playback advances. Review decisions continue to persist as they are made.
 
 - [ ] Confirm Phase 6 visuals, touch gestures and haptics on physical Android.
+
+### Review recovery and replay rows
+
+- [x] Let authorised reviewers preview and restore rejected candidates, including when every candidate was rejected.
+- [x] Confirm review reset before clearing decisions and retain saved boundaries and favourite records.
+- [x] Offer Full Replay from an empty Shots gallery.
+- [x] Use readable review labels, brass Keep, muted Reject and compact secondary controls with an accessible Done action.
+- [x] Align Play, Shots and Download actions across Match Replays, Frame History and My Replays.
+- [x] Confirm Soho, 25 October 2026, Frame 10 retains both rejected candidates and its published replay object.
+
+Reset returns candidates to their original confidence classifications. A possible
+shot must be kept again before it can appear in My Shots. The saved favourite
+record and any edited boundaries remain attached to the candidate.
+
+The recovery controls require Supabase migration `202611290001`.
+The Soho production audit was read-only. Both candidates remain rejected.
 
 ## Deferred future ideas
 

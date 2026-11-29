@@ -139,8 +139,35 @@ select test.ok(app.get_replay_table_calibration(frame_id,current_setting('test.r
 from test.upload_cases where n=1;
 select test.ok(app.list_frame_replay_shots(frame_id)='[]','outsider cannot see the index') from test.upload_cases where n=1;
 select test.ok(app.get_frame_replay_shot_workspace(frame_id) is null,'outsider cannot see shot workspace') from test.upload_cases where n=1;
+select test.ok(app.list_rejected_replay_shots(frame_id,current_setting('test.replay_calibration_path'))='[]',
+ 'outsider cannot see rejected candidates') from test.upload_cases where n=1;
+select test.denied(format('select app.reset_replay_shot_review(%L,%L)',frame_id,current_setting('test.replay_calibration_path')),
+ '42501','outsider cannot reset review') from test.upload_cases where n=1;
 set request.jwt.claim.sub='20000000-0000-0000-0000-000000000001';
 reset role;
+-- Exercise recovery without changing revisions used by the rerender cases.
+begin;
+set local role authenticated;
+do $$
+declare f uuid; path text:=current_setting('test.replay_calibration_path'); rows jsonb;
+begin
+ select frame_id into f from test.upload_cases where n=1;
+ perform test.ok(app.review_frame_replay_shot(f,path,'75:90',2,'reject')=3,'can reject the last active candidate');
+ perform test.ok(app.list_frame_replay_shots(f)='[]','all rejected candidates remain hidden from playback');
+ rows:=app.list_rejected_replay_shots(f,path);
+ perform test.ok(jsonb_array_length(rows)=2 and rows->0->>'effective_replay_end_ms'='4000',
+ 'reviewer finds both rejected candidates with saved preview bounds');
+ perform test.ok(app.list_rejected_replay_shots(f,'other.mp4')='[]','rejected lookup requires matching published path');
+ perform test.ok(app.review_frame_replay_shot(f,path,'75:90',3,'restore')=4,'reviewer can restore a rejected candidate later');
+ perform test.ok(app.review_frame_replay_shot(f,path,'75:90',4,'accept')=5,'restored candidate can be kept again');
+ perform test.ok(app.reset_replay_shot_review(f,path)=2,'reset clears both rejection and acceptance decisions');
+ rows:=app.get_frame_replay_shot_workspace(f)->'shots';
+ perform test.ok(jsonb_array_length(rows)=2 and rows->0->>'effective_replay_end_ms'='4000'
+   and rows->0->>'favourite'='true' and rows->1->>'accepted'='false','reset preserves saved boundary and favourite');
+ perform test.denied(format('select app.review_frame_replay_shot(%L,%L,%L,5,%L)',f,path,'75:90','reject'),
+  '40001','reset advances touched candidate revisions');
+end $$;
+rollback;
 -- Simulate replacing a rendered index with the same candidate identities.
 begin;
 create temp table rerendered_candidates as select * from private.frame_replay_shots;
