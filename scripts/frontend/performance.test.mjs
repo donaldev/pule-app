@@ -84,16 +84,19 @@ test('an undated night does not hide other dated results or progression',()=>{
 test('recent form selects one compact opponent/date/score detail without duplicating all nights',async()=>{
  const React={createElement:(type,props,...children)=>typeof type==='function'&&type.name==='DisclosureHeading'?type({...props,children:children.flat(Infinity)}):({type,props:props??{},children:children.flat(Infinity)}),Fragment:'fragment'}
  let cursor=0
- const values=[{totals:{...completeTotals,nights:2},nights:[night(1,4,2,'First'),night(2,1,3,'Second')]},false,false,false,null,false,false,0]
+ const values=[{totals:{...completeTotals,nights:2},nights:[night(1,4,2,'First'),night(2,1,3,'Second')]},false,false,false,false,null,false,false,0]
  globalThis.__recentUi={React,performance,ratio,resultFor,useEffect:()=>{},useState:()=>{const i=cursor++;return [values[i],value=>{values[i]=value}]}}
  const heading=(await readFile(new URL('../../src/components/ui/DisclosureHeading.tsx',import.meta.url),'utf8')).replace(/^import .*$/gm,'')
  const src=heading+'\n'+(await readFile(new URL('../../src/features/stats/MyStatsView.tsx',import.meta.url),'utf8')).replace(/^import .*$/gm,'')
- const js=ts.transpileModule('const {React,performance,ratio,resultFor,useEffect,useState}=globalThis.__recentUi;const displayDate=value=>value;const Component=class{},lazy=()=> "PersonalChart",Suspense="Suspense",FrameAnalyticsSections=()=>null,NightTrend=()=>null;\n'+src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
+ const js=ts.transpileModule('const {React,performance,ratio,resultFor,useEffect,useState}=globalThis.__recentUi;const displayDate=value=>value;const Component=class{},lazy=()=> "PersonalChart",Suspense="Suspense",StatsHighlights="StatsHighlights",FrameAnalyticsSections=()=>null,NightTrend=()=>null;\n'+src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
  const {MyStatsView}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
  const nodes=n=>n&&typeof n==='object'?[n,...n.children.flatMap(nodes)]:[]
  const text=n=>n&&typeof n==='object'?n.children.map(text).join(' '):String(n??'')
  const render=()=>{cursor=0;return nodes(MyStatsView({source:{personal:async()=>null}}))}
- let all=render(),detail=all.filter(n=>n.props.id==='recent-night-detail');assert.equal(detail.length,1)
+ let all=render()
+ assert.ok(all.some(n=>n.props['aria-labelledby']==='current-form-title'))
+ assert.equal(all.find(n=>n.props.className==='insight-details').props.open,undefined)
+ let detail=all.filter(n=>n.props.id==='recent-night-detail');assert.equal(detail.length,1)
  const about=all.filter(n=>n.type==='details'&&n.props.className==='stats-about');assert.equal(about.length,1)
  assert.match(text(about[0]),/About these stats/);assert.match(text(about[0]),/older nights saved as final scores/);assert.doesNotMatch(text(about[0]),/unverified/)
  assert.equal(about[0].props.open,undefined)

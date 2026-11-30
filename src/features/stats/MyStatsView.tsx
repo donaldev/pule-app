@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from '
 import type { StatsSource } from './statsSource'
 import { displayDate } from '../results/presentation'
 import { performance, ratio, resultFor } from './performance'
+import { StatsHighlights } from './StatsHighlights'
 import { FrameAnalyticsSections } from './FrameAnalyticsSections'
 import { DisclosureHeading } from '../../components/ui/DisclosureHeading'
 import { NightTrend } from './NightTrend'
@@ -17,6 +18,7 @@ const streak=(value:number|null,range:[number,number]|null)=>value??(range?`${ra
 const number=(n:number|null,suffix='')=>n===null?'—':`${n.toFixed(1)}${suffix}`
 export function MyStatsView({source}:{source:StatsSource}) {
   const [data,setData]=useState<Awaited<ReturnType<StatsSource['personal']>>|null>(null)
+  const [detailsOpen,setDetailsOpen]=useState(false)
   const [insightsOpened,setInsightsOpened]=useState(false)
   const [insightsLoaded,setInsightsLoaded]=useState(false)
   const [trendsOpen,setTrendsOpen]=useState(false)
@@ -29,7 +31,31 @@ export function MyStatsView({source}:{source:StatsSource}) {
   const s=data.totals, p=performance(s,data.nights)
   const framePerformance=<dl className="personal-metrics"><div><dt>Won</dt><dd>{s.frames_won}</dd></div><div><dt>Lost</dt><dd>{s.frames_lost??'—'}</dd></div><div><dt>Win rate</dt><dd>{number(ratio(s.frames_won,s.frames_lost),'%')}</dd></div><div><dt>Won per night</dt><dd>{number(p.avgWon)}</dd></div><div><dt>Lost per night</dt><dd>{number(p.avgLost)}</dd></div></dl>
   const recentNight=p.recent.find(n=>n.id===selectedNight)??p.recent[0]
-  return <div className="my-performance"><section className="personal-summary"><header className="personal-summary-header"><h2>{s.display_name??'Your record'}</h2>
+  return <div className="my-performance insight-first-stats">
+  <section className="insight-form" aria-labelledby="current-form-title">
+    <h2 id="current-form-title">Current form</h2>
+    <div className="insight-form-values">
+      <div><strong>{streak(p.current,p.currentRange)}</strong><span>{p.current === 1 ? 'Night in a row won' : 'Consecutive night wins'}</span></div>
+      <div><strong>{number(ratio(s.wins,s.losses),'%')}</strong><span>Career decisive-night win rate</span></div>
+    </div>
+    <p>{s.wins} wins · {s.losses} losses · {s.draws} draws</p>
+    {p.recent.length > 0 && <>
+      <ul className="insight-form-strip" aria-label="Recent nights, oldest to newest">
+        {p.recent.toReversed().map(night => {
+          const result = resultFor(night,s.player_id)
+          const label = { W:'Win', L:'Loss', D:'Draw', M:'Multiplayer', '—':'Result unavailable' }[result]
+          return <li key={night.id} className={`form-mark form-${result}`} aria-label={`${label} · ${displayDate(night.date)}`}>{result}</li>
+        })}
+      </ul>
+      <p className="stats-note">Last {p.recent.length} dated nights.{!p.ordered && ' Same-day order may be unknown.'}</p>
+    </>}
+    {p.currentRange && p.currentRange[0] !== p.currentRange[1] && <p className="stats-note">Same-day order leaves a range for your current streak.</p>}
+    {s.nights === 0 && <p>Finish your first match to start your record.</p>}
+  </section>
+  {data.nights && s.nights > 0 && <StatsHighlights key={s.player_id} source={source} nights={data.nights} playerId={s.player_id} longest={p.longest} />}
+  <details className="insight-details" onToggle={event => setDetailsOpen(event.currentTarget.open)}>
+  <summary>Detailed statistics</summary>
+  <section className="personal-summary"><header className="personal-summary-header"><h2>{s.display_name??'Your record'}</h2>
     <details className="stats-about"><summary aria-label="About these stats" title="About these stats"><span aria-hidden="true">ⓘ</span><span className="sr-only">About these stats</span></summary><div><p>Night results and frame totals include older nights saved as final scores. Breaks, fouls, pockets and timing use available individual frame observations, so their samples can cover a shorter period.</p><p>Missing observations aren’t counted as zero or failed attempts. Frame runs and comebacks need complete, ordered frame logs.</p></div></details></header>
     <dl className="night-record personal-record"><div><dt>Won</dt><dd>{s.wins}</dd></div><div><dt>Lost</dt><dd>{s.losses}</dd></div><div><dt>Drawn</dt><dd>{s.draws}</dd></div></dl>
     <div className="personal-headline"><div><strong>{s.nights}</strong><span>nights played</span></div><div><strong>{number(ratio(s.wins,s.losses),'%')}</strong><span>night win rate</span></div></div>
@@ -38,7 +64,7 @@ export function MyStatsView({source}:{source:StatsSource}) {
     {!s.nights&&<p className="stats-note">Finish your first match to start your record.</p>}
   </section>
 
-  {data.nights!==null&&<section className="personal-form personal-performance-history"><h2>Performance over time</h2><HistoryBoundary key={s.player_id} fallback={<><p className="stats-note">Interactive history unavailable.</p><details className="personal-existing-progress"><summary>View performance as text</summary><ol>{p.series.map(day=><li key={day.date}>{displayDate(day.date)} · {number(ratio(day.wins,day.losses),'%')} · {day.wins} wins / {day.wins+day.losses} recorded wins and losses</li>)}</ol></details></>}><Suspense fallback={<div className="personal-history-loading" role="status">Loading performance history…</div>}><PersonalHistoryChart key={s.player_id} nights={data.nights} series={p.series} playerId={s.player_id}/></Suspense></HistoryBoundary></section>}
+  {data.nights!==null&&<section className="personal-form personal-performance-history"><h2>Performance over time</h2><HistoryBoundary key={s.player_id} fallback={<><p className="stats-note">Interactive history unavailable.</p><details className="personal-existing-progress"><summary>View performance as text</summary><ol>{p.series.map(day=><li key={day.date}>{displayDate(day.date)} · {number(ratio(day.wins,day.losses),'%')} · {day.wins} wins / {day.wins+day.losses} recorded wins and losses</li>)}</ol></details></>}><Suspense fallback={<div className="personal-history-loading" role="status">Loading performance history…</div>}>{detailsOpen && <PersonalHistoryChart key={s.player_id} nights={data.nights} series={p.series} playerId={s.player_id}/>}</Suspense></HistoryBoundary></section>}
   {data.nights!==null&&<section className="personal-secondary frame-insights-section"><DisclosureHeading expanded={insightsOpened} controls="frame-insights-content" onToggle={()=>{setInsightsOpened(!insightsOpened);setInsightsLoaded(true)}}>Frame Insights</DisclosureHeading><div id="frame-insights-content" hidden={!insightsOpened}>{insightsLoaded&&<HistoryBoundary key={s.player_id} fallback={<p className="stats-note">Frame Insights couldn’t load. Your other statistics remain available.</p>}><Suspense fallback={<p role="status">Loading Frame Insights…</p>}><FrameInsights source={source} key={s.player_id} nights={data.nights} playerId={s.player_id}/></Suspense></HistoryBoundary>}</div></section>}
   <section className="personal-secondary"><h2>Winning streaks</h2><dl className="personal-metrics"><div><dt>Current</dt><dd>{streak(p.current,p.currentRange)}</dd></div><div><dt>Longest</dt><dd>{streak(p.longest,p.longestRange)}</dd></div></dl><p className="stats-note">A loss or draw ends a streak.{(p.currentRange?.[0]!==p.currentRange?.[1]||p.longestRange?.[0]!==p.longestRange?.[1])?' Ranges reflect unknown order within a day.':''}</p></section>
   {data.nights!==null?<FrameAnalyticsSections source={source} key={s.player_id} nights={data.nights} playerId={s.player_id} framePerformance={framePerformance}/>:<section className="personal-secondary"><h2>Frame performance</h2><h3 className="detail-subtitle frame-results-subtitle">Frame results</h3>{framePerformance}</section>}
@@ -46,5 +72,6 @@ export function MyStatsView({source}:{source:StatsSource}) {
   <section className="personal-secondary personal-existing-progress additional-trends"><DisclosureHeading expanded={trendsOpen} controls="additional-trends-content" onToggle={()=>setTrendsOpen(!trendsOpen)}>Additional trends</DisclosureHeading><div id="additional-trends-content" hidden={!trendsOpen}><h3 className="detail-subtitle">Cumulative wins and losses</h3><NightTrend series={p.series}/>{!p.ordered&&p.series.length>0&&<p className="stats-note">Same-day nights are grouped. No order within a day is implied.</p>}</div></section>
   {s.nights>0&&data.nights===null&&<p className="stats-note">Your totals are ready. Recent form and progress aren’t available yet.</p>}
 
+  </details>
   </div>
 }

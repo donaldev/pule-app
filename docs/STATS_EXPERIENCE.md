@@ -66,6 +66,10 @@ unavailable, and denominators must never be inferred from score-only history.
 - [ ] Make meaningful insights immediately visible without requiring multiple interactions.
 - [ ] Handle limited or missing data honestly.
 
+- [x] Lead My Stats with recent form, current streak and personal achievements.
+- [x] Surface the strongest supported improvement and decline from equal 28-day windows. Require eight observations per sample and a minimum observed change of five percentage points, or 0.10 fouls per recorded frame.
+- [x] Keep existing career totals, charts and individual-night analysis under Detailed statistics.
+
 ## Phase 3 — Optional interactive charts
 
 The current chart experience is too clunky and requires too much clicking and changing recorded nights.
