@@ -344,6 +344,16 @@ Provisional acceptance targets to validate in the pilot:
 
 Use targeted rule/replay tests, persistence failure injection, sync integration tests, database permission tests, and end-to-end journeys for setup → score → undo → restart → complete → reconnect. Test rapid taps, interrupted finalization, lost acknowledgments, stale revisions, service-worker upgrades, expired sessions, and account switching. Include current iOS Safari/installed PWA, Android Chrome, and desktop keyboard/screen-reader checks; confirm exact device matrix during discovery.
 
+### Next milestone — Play Together
+
+Play Together is the next product milestone, ahead of the proposed Shots-first
+video architecture. Every registered player should be able to organise a
+match without a group prerequisite. The mobile lobby owns roster, venue,
+first breaker, invitations and guests until the roster locks at start.
+Participant-scoped history, statistics, rivalries and recordings must preserve
+existing sporting identities, historical results and permissions.
+[Approved direction, current constraints and phased plan](PLAY_TOGETHER.md)
+
 ## 10. Decisions and open questions
 
 ### Needed before rule implementation
@@ -460,7 +470,7 @@ shot data so future metrics can be calculated retrospectively.
 
 #### Shots-first video architecture
 
-**Proposed future milestone. Approval is pending.**
+**Proposed future milestone after Play Together. Approval is pending.**
 
 Make individual shots the primary viewing experience. Retain the compressed
 full-frame recording as a private master and index detected shots against
