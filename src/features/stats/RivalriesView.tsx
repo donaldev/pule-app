@@ -14,6 +14,7 @@ class ProgressionBoundary extends Component<{children:ReactNode;fallback:ReactNo
  render(){return this.state.failed?this.props.fallback:this.props.children}
 }
 export function RivalriesView({source}:{source:StatsSource}) {
+ const [progressOpen,setProgressOpen]=useState(false)
  const [data,setData]=useState<Awaited<ReturnType<StatsSource['personal']>>|null>(null)
  const [loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0),[selected,setSelected]=useState<{playerId:string;opponentId:string}|null>(null)
  useEffect(()=>{let live=true;source.personal().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,retry])
@@ -29,8 +30,43 @@ export function RivalriesView({source}:{source:StatsSource}) {
  const record=rivalryRecord(pairNights,own,opponent.id),ownName=data.totals.display_name??'You'
  return <div className="my-performance personal-rivalry">
  {opponents.length>1?<label className="rivalry-opponent">Playing against<select aria-label="Playing against" value={opponent.id} onChange={e=>{selectedOpponents.set(own,e.target.value);setSelected({playerId:own,opponentId:e.target.value})}}>{opponents.map((o,i)=><option key={o.id} value={o.id}>{o.name}{opponents.filter(x=>x.name===o.name).length>1?` · Player ${i+1}`:''} · {o.nights} {o.nights===1?'night':'nights'}</option>)}</select></label>:<dl className="rivalry-opponent"><dt>Playing against</dt><dd className="rivalry-opponent-name">{opponent.name}</dd></dl>}
- <section className="personal-summary"><h2>Head to head</h2><div className="personal-rivalry-score"><div><span>{ownName}</span><strong>{record.wins}</strong></div><span aria-hidden="true">–</span><div><span>{opponent.name}</span><strong>{record.losses}</strong></div></div><p className="rivalry-record-summary">{record.draws} {record.draws===1?'draw':'draws'} · {record.nights} nights played</p><dl className="personal-metrics"><div><dt>Your night win rate</dt><dd>{record.winRate===null?'—':`${record.winRate.toFixed(1)}%`}</dd></div><div><dt>Frames won</dt><dd>{record.forFrames??'—'}</dd></div><div><dt>Frames lost</dt><dd>{record.againstFrames??'—'}</dd></div></dl><p className="stats-note">Night wins · win rate excludes draws.</p>{record.unknown&&<p className="stats-note">Some final scores weren’t recorded.</p>}</section>
- <section className="personal-form"><h2>{record.progress.recent.length>10?'Recent nights':'Last 10 nights'}</h2>{record.progress.recent.length?<ol>{record.progress.recent.map((n,i)=><li key={n.id}><span className={`form-mark form-${resultFor(n,own)}`} aria-label={({W:'Win',L:'Loss',D:'Draw',M:'Multiplayer','—':'Result unavailable'})[resultFor(n,own)]}>{resultFor(n,own)}</span><div><p>{n.participants.find(p=>p.player_id===own)?.frames_won??'—'} – {n.participants.find(p=>p.player_id===opponent.id)?.frames_won??'—'}</p><small>{displayDate(n.date)}{i===0?(record.progress.latestAmbiguous?' · Latest date':' · Most recent'):''}</small></div></li>)}</ol>:<p className="stats-note">Recent form needs clearly dated match results.</p>}</section>
- <section className="personal-form"><h2>Rivalry progression</h2>{record.progress.sameDay&&<p className="stats-note">Same-day nights are grouped when their order wasn’t recorded.</p>}{record.progress.ordered?<ProgressionBoundary key={`${own}/${opponent.id}`} fallback={<><p className="stats-note">Interactive chart unavailable. Showing summary.</p><NightTrend series={record.progress.series} labels={[ownName,opponent.name]}/></>}><Suspense fallback={<div style={{height:240}} role="status">Loading progression…</div>}><RivalryProgression key={`${own}/${opponent.id}`} nights={pairNights} series={record.progress.series} ownId={own} opponentId={opponent.id} labels={[ownName,opponent.name]}/></Suspense></ProgressionBoundary>:<p className="stats-note">Progress needs clearly dated match results.</p>}</section>
+ <section className="rivalry-overview">
+   <h2>Head to head</h2>
+   <div className="personal-rivalry-score">
+     <div><span>{ownName}</span><strong>{record.wins}</strong></div>
+     <span aria-hidden="true">–</span>
+     <div><span>{opponent.name}</span><strong>{record.losses}</strong></div>
+   </div>
+   <p className="rivalry-record-summary">Night wins · {record.draws} {record.draws === 1 ? 'draw' : 'draws'}</p>
+   {record.winRate !== null && <div className="rivalry-comparison">
+     <span>{record.wins}/{record.wins + record.losses} decisive nights won</span>
+     <meter min={0} max={100} value={record.winRate} aria-label="Your share of decisive night wins" />
+   </div>}
+   {record.unknown && <p className="stats-note">Some final scores weren’t recorded.</p>}
+ </section>
+ {record.forFrames !== null && record.againstFrames !== null && record.forFrames + record.againstFrames > 0 && <section className="rivalry-tile">
+   <h2>{record.forFrames === record.againstFrames ? 'Even on frames' : record.forFrames > record.againstFrames
+     ? `You lead by ${record.forFrames - record.againstFrames} frames`
+     : `${opponent.name} leads by ${record.againstFrames - record.forFrames} frames`}</h2>
+   <p>{record.forFrames} won · {record.againstFrames} lost across {record.nights} recorded nights</p>
+   <meter max={record.forFrames + record.againstFrames} value={record.forFrames} aria-label="Your share of recorded frame wins" />
+ </section>}
+ {record.progress.recent.length > 0 && <section className="rivalry-tile">
+   <h2>Recent meetings</h2>
+   <ul className="rivalry-form-strip" aria-label="Recent meetings, newest first">
+     {record.progress.recent.map(night => {
+       const result = resultFor(night,own)
+       return <li key={night.id} className={`form-mark form-${result}`}
+         aria-label={`${result === 'W' ? 'Won' : result === 'L' ? 'Lost' : result === 'D' ? 'Draw' : 'Result unavailable'} · ${displayDate(night.date)}`}>{result}</li>
+     })}
+   </ul>
+   <details><summary>Meeting scores</summary><ul>{record.progress.recent.map(night => <li key={night.id}>
+     {displayDate(night.date)} · {night.participants.find(p=>p.player_id===own)?.frames_won??'—'}–{night.participants.find(p=>p.player_id===opponent.id)?.frames_won??'—'}
+   </li>)}</ul></details>
+ </section>}
+ <details className="rivalry-detail" onToggle={event => setProgressOpen(event.currentTarget.open)}>
+ <summary>Rivalry progression</summary>
+ {progressOpen && <>{record.progress.sameDay&&<p className="stats-note">Same-day nights are grouped when their order wasn’t recorded.</p>}{record.progress.ordered?<ProgressionBoundary key={`${own}/${opponent.id}`} fallback={<><p className="stats-note">Interactive chart unavailable. Showing summary.</p><NightTrend series={record.progress.series} labels={[ownName,opponent.name]}/></>}><Suspense fallback={<div style={{height:240}} role="status">Loading progression…</div>}><RivalryProgression key={`${own}/${opponent.id}`} nights={pairNights} series={record.progress.series} ownId={own} opponentId={opponent.id} labels={[ownName,opponent.name]}/></Suspense></ProgressionBoundary>:<p className="stats-note">Progress needs clearly dated match results.</p>}</>}
+ </details>
  </div>
 }

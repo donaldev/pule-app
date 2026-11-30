@@ -106,12 +106,30 @@ export function StandingsView({game,personal=false}:{game:ConnectedGame;personal
     <div className="results-tabs stats-tabs" role="group" aria-label="Stats view">{(['personal','rivalries','leaders'] as const).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t==='personal'?'My stats':t==='rivalries'?'Rivalries':'Leaderboards'}</button>)}</div>
     {tab==='personal'?<MyStatsView source={source}/>:tab==='rivalries'?<RivalriesView source={source}/>:<>
     {!game.groups.length ? <section className="personal-connection"><h2>No stats yet</h2><p>Finish a night to start building your record.</p><a className="button" href="#/play">Go to Play</a></section> : <><MatchContext game={game}/>
-    <p className="annotation">All time</p>
-    {game.listsLoading&&<p role="status">Loading stats…</p>}
-    {game.error&&<p role="alert">We couldn’t load stats. <button className="text-button" onClick={game.refresh}>Try again</button></p>}
-    {!game.listsLoading&&!game.error&&!rows.length&&<p className="personal-connection">The first completed night starts your leaderboard.</p>}
-    {tab==='leaders'&&<ol className="leaderboard">{rows.map(p=>{const rate=frameRate(p.frames_won,p.frames_lost);const nightRate=frameRate(p.wins,p.losses);return <li key={p.player_id}><div className="leaderboard-heading"><span className="player-rank">{p.rank}</span><h2>{p.display_name}</h2><strong>{p.wins}<small>night wins</small></strong></div><dl className="night-record compact-record"><div><dt>Wins</dt><dd>{p.wins}<span>W</span></dd></div><div><dt>Losses</dt><dd>{p.losses}<span>L</span></dd></div><div><dt>Draws</dt><dd>{p.draws}<span>D</span></dd></div></dl><p className="night-rate">{p.nights} nights played · {nightRate===null?'No decisive nights':`${nightRate.toFixed(1)}% decisive-night win rate`}</p><details className="frame-support"><summary>Frame stats</summary><dl className="player-results"><div><dt>Won</dt><dd>{p.frames_won}</dd></div><div><dt>Lost</dt><dd>{p.frames_lost??'—'}</dd></div><div><dt>Difference</dt><dd>{p.frames_lost===null?'—':`${p.frames_won-p.frames_lost>=0?'+':''}${p.frames_won-p.frames_lost}`}</dd></div><div><dt>Win rate</dt><dd>{rate===null?'—':`${rate.toFixed(1)}%`}</dd></div><div><dt>Frames played</dt><dd>{p.frames_played??'—'}</dd></div></dl></details>{p.multiplayer_nights>0&&<p className="annotation">Night wins, losses and draws count two-player nights only.</p>}</li>})}</ol>}
-    {tab==='leaders'&&!!rows.length&&<p className="ranking-note">Tied records share a place. Win rate excludes draws.</p>}
+    <section className="ranked-standings" aria-labelledby="group-standings-title">
+      <h2 id="group-standings-title">{game.groups.find(group => group.id === game.groupId)?.name ?? 'Group standings'}</h2>
+      <p className="stats-note">All time · Completed, approved nights</p>
+      {game.listsLoading&&<p role="status">Loading stats…</p>}
+      {game.error&&<p role="alert">We couldn’t load stats. <button className="text-button" onClick={game.refresh}>Try again</button></p>}
+      {!game.listsLoading&&!game.error&&!rows.length&&<p>The first completed night starts your leaderboard.</p>}
+      {!!rows.length && <>
+        <table aria-label="Group rankings">
+          <thead><tr><th scope="col">Rank</th><th scope="col">Player</th>
+            <th scope="col"><abbr title="Night wins">W</abbr></th><th scope="col"><abbr title="Night losses">L</abbr></th>
+            <th scope="col"><abbr title="Night draws">D</abbr></th></tr></thead>
+          <tbody>{rows.map(p=><tr key={p.player_id}><td>{p.rank}</td><th scope="row">{p.display_name}</th>
+            <td>{p.wins}</td><td>{p.losses}</td><td>{p.draws}</td></tr>)}</tbody>
+        </table>
+        <details><summary>Ranking and frame stats</summary>
+          <p className="stats-note">Ranked by night wins, then fewer losses, frames won and frame difference. Tied records share a place. W/L/D counts two-player nights.</p>
+          <dl className="ranking-support">{rows.map(p=><div key={p.player_id}><dt>{p.display_name}</dt>
+            <dd>{p.nights} nights · {frameRate(p.wins,p.losses)===null?'No decisive nights':`${frameRate(p.wins,p.losses)!.toFixed(1)}% decisive-night win rate`}</dd>
+            <dd>Frames: {p.frames_won} won, {p.frames_lost??'—'} lost, {p.frames_played??'—'} played</dd>
+            <dd>Frame difference {p.frames_lost===null?'—':p.frames_won-p.frames_lost} · Frame win rate {p.frames_lost===null||p.frames_won+p.frames_lost===0?'—':`${frameRate(p.frames_won,p.frames_lost)!.toFixed(1)}%`}</dd>
+          </div>)}</dl>
+        </details>
+      </>}
+    </section>
     </>}</>}
   </div>
 }

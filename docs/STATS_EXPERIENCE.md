@@ -38,7 +38,7 @@ detail where justified. The overview does not require picking a date or chart.
 | Insight | Evidence and limits |
 | --- | --- |
 | Form, night win rate and streaks | Existing approved results and streak calculations. Exclude draws from decisive win rate and report them separately. Keep ranges when same-day order is uncertain. |
-| Recent versus prior performance | Compare adjacent equal 28-day calendar windows by default, ending on the latest dated personal result. Both windows use start-inclusive, end-exclusive dates. Undated nights remain in career totals only. A rolling series can apply the same windows at successive dates. |
+| Recent versus prior performance | Compare the latest five completed nights against the preceding five. Suppress if ten nights cannot be reliably selected because of missing dates or a same-day tie across either cutoff. |
 | Win rate by duration | Use recorded winners and server-measured durations. Compare fixed bands under 3, 3–under 6, and 6+ minutes. |
 | Fouls per frame and results with or without fouls | Use only known foul counts. A recorded zero is valid. Frame results also require a known winner. Describe associations without inferring causation. |
 | Break hold and steal | Use recorded breakers and known winners. Report wins and opportunities separately. |
@@ -67,7 +67,7 @@ unavailable, and denominators must never be inferred from score-only history.
 - [ ] Handle limited or missing data honestly.
 
 - [x] Lead My Stats with recent form, current streak and personal achievements.
-- [x] Surface the strongest supported improvement and decline from equal 28-day windows. Require eight observations per sample and a minimum observed change of five percentage points, or 0.10 fouls per recorded frame.
+- [x] Surface the strongest supported improvement and decline from adjacent five-night groups. Require eight observations per sample (night win-rate comparisons cannot qualify) and a minimum observed change of five percentage points, or 0.10 fouls per recorded frame.
 - [x] Keep existing career totals, charts and individual-night analysis under Detailed statistics.
 
 ## Phase 3 — Optional interactive charts
@@ -91,17 +91,17 @@ The current chart experience is too clunky and requires too much clicking and ch
 
 Rivalries should answer: How do I perform against this opponent?
 
-- [ ] Opponent-specific head-to-head records.
-- [ ] Competitive trends, streaks, recent form and meaningful comparisons.
-- [ ] Distinguish rivalry insights from general personal statistics.
+- [x] Opponent-specific head-to-head records.
+- [x] Competitive trends, streaks, recent form and meaningful comparisons.
+- [x] Distinguish rivalry insights from general personal statistics.
 
 Leaderboards should answer: Where do I rank among other players?
 
-- [ ] Meaningful group rankings.
-- [ ] Compact, readable presentation.
-- [ ] Avoid duplicating the Rivalries experience for two-player groups.
-- [ ] Preserve existing ranking rules and draw handling.
-- [ ] Design for future multiplayer groups and venue communities.
+- [x] Meaningful group rankings.
+- [x] Compact, readable presentation.
+- [x] Avoid duplicating the Rivalries experience for two-player groups.
+- [x] Preserve existing ranking rules and draw handling.
+- [x] Design for future multiplayer groups and venue communities.
 
 ## Phase 5 — Home redesign
 

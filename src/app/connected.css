@@ -1738,3 +1738,22 @@
     height:clamp(140px,calc(100dvh - 290px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),74dvh);
   }
 }
+
+.stats-page :is(.rivalry-overview,.rivalry-tile,.ranked-standings) { padding:14px; border-radius:var(--radius-control); background:#18251e; color:var(--text); }
+.stats-page .rivalry-overview { background:#14372a; }
+.stats-page :is(.rivalry-overview,.rivalry-tile,.ranked-standings) h2 { margin:0 0 6px; font-size:1.1rem; }
+.rivalry-comparison,.rivalry-tile p { color:var(--muted); font-size:.84rem; margin:6px 0; }
+.rivalry-comparison meter,.rivalry-tile meter { display:block; width:100%; height:7px; margin-top:4px; }
+.rivalry-comparison meter::-webkit-meter-bar,.rivalry-tile meter::-webkit-meter-bar { border:0; background:#34463a; }
+.rivalry-comparison meter::-webkit-meter-optimum-value,.rivalry-tile meter::-webkit-meter-optimum-value { background:var(--brass); }
+.rivalry-comparison meter::-moz-meter-bar,.rivalry-tile meter::-moz-meter-bar { background:var(--brass); }
+.rivalry-form-strip { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; padding:0; list-style:none; }
+.rivalry-form-strip .form-mark { min-width:26px; min-height:26px; }
+.stats-page :is(.rivalry-tile,.rivalry-detail,.ranked-standings) summary { min-height:44px; align-content:center; color:var(--brass); cursor:pointer; }
+.ranked-standings table { border-collapse:collapse; width:100%; font-size:.85rem; font-variant-numeric:tabular-nums; }
+.ranked-standings :is(th,td) { text-align:center; padding:7px 3px; overflow-wrap:anywhere; }
+.ranked-standings :is(th,td):nth-child(2) { text-align:left; }
+.ranked-standings thead { color:var(--muted); }
+.ranked-standings tbody tr:nth-child(odd) { background:#14372a; }
+.ranking-support > div { margin-block:8px; }
+.ranking-support dd { margin:0; color:var(--muted); font-size:.82rem; }

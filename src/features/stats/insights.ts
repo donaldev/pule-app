@@ -2,26 +2,10 @@ import { frameAnalytics, reconciledFrames, type FrameNight, type FrameObservatio
 import { resultFor, type PersonalNight } from './performance'
 
 type Measurement = { numerator: number; denominator: number; value: number | null }
-type Period = { start: string; end: string }
-const dayMs = 86_400_000
-const dateKey = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const measure = (numerator: number, denominator: number, multiplier = 1): Measurement =>
   ({ numerator, denominator, value: denominator ? multiplier * numerator / denominator : null })
 
-/** Adjacent, equal calendar windows. End dates are exclusive. */
-export function comparisonPeriods(lastDate: string, days = 28): { recent: Period; previous: Period } {
-  const last = Date.parse(lastDate + 'T00:00:00Z')
-  if (!Number.isFinite(last) || dateKey(last) !== lastDate || !Number.isSafeInteger(days) || days < 1 || days > 3660)
-    throw new RangeError('Invalid comparison period.')
-  const end = last + dayMs
-  const split = end - days * dayMs
-  return { recent: { start: dateKey(split), end: dateKey(end) },
-    previous: { start: dateKey(split - days * dayMs), end: dateKey(split) } }
-}
-
-export function periodInsights(nights: PersonalNight[], details: FrameNight[] | null, playerId: string, period: Period) {
-  const selected = nights.filter(n => n.date !== null && n.date >= period.start && n.date < period.end
-    && n.participants.some(player => player.player_id === playerId))
+export function periodInsights(selected: PersonalNight[], details: FrameNight[] | null, playerId: string) {
   const rooms = new Map(details?.map(n => [n.id, n]))
   const summary = frameAnalytics(selected, details, playerId)
   let wins = 0, losses = 0, draws = 0
@@ -51,7 +35,7 @@ export function periodInsights(nights: PersonalNight[], details: FrameNight[] | 
     })
   }
   return {
-    period, nights: selected.length, wins, losses, draws,
+    nights: selected.length, wins, losses, draws,
     nightWinRate: measure(wins, wins + losses, 100),
     frameWinRate: frameRate(frames),
     foulsPerFrame: measure(summary.style.fouls ?? 0, summary.coverage.fouls),
@@ -74,10 +58,28 @@ export function compareMeasurements(recent: Measurement, previous: Measurement, 
     && recent.value !== null && previous.value !== null ? recent.value - previous.value : null }
 }
 
-export function personalInsightPeriods(nights: PersonalNight[], details: FrameNight[] | null, playerId: string, days = 28) {
-  const latest = nights.reduce<string | null>((date, night) =>
-    night.date && night.participants.some(player => player.player_id === playerId) && (!date || night.date > date) ? night.date : date, null)
-  if (!latest) return null
-  const { recent, previous } = comparisonPeriods(latest, days)
-  return { recent: periodInsights(nights, details, playerId, recent), previous: periodInsights(nights, details, playerId, previous) }
+/** Partition by recorded order. A same-day tie inside a window is harmless. */
+export function personalInsightPeriods(nights: PersonalNight[], details: FrameNight[] | null, playerId: string) {
+  const own = nights.filter(night => night.participants.some(player => player.player_id === playerId))
+  if (own.length < 10 || own.some(night => !night.date)) return null
+  const dates = new Map<string, PersonalNight[]>()
+  for (const night of own) {
+    const date = night.date!
+    const sameDay = dates.get(date) ?? []
+    sameDay.push(night)
+    dates.set(date, sameDay)
+  }
+  const ordered: PersonalNight[] = []
+  for (const date of [...dates.keys()].sort().reverse()) {
+    const group = dates.get(date)!
+    const split = [5, 10].some(boundary => ordered.length < boundary && ordered.length + group.length > boundary)
+    if (split) {
+      if (group.some(night => !night.instant) || new Set(group.map(night => Date.parse(night.instant!))).size !== group.length) return null
+      group.sort((a,b) => Date.parse(b.instant!) - Date.parse(a.instant!))
+    }
+    ordered.push(...group)
+    if (ordered.length >= 10) break
+  }
+  return { recent: periodInsights(ordered.slice(0, 5), details, playerId),
+    previous: periodInsights(ordered.slice(5, 10), details, playerId) }
 }

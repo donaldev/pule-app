@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Icon } from '../../components/ui/Icon'
-import { displayDate } from '../results/presentation'
 import { frameAnalytics, type FrameNight } from './frameAnalytics'
 import { compareMeasurements, personalInsightPeriods } from './insights'
 import type { PersonalNight } from './performance'
@@ -17,9 +16,7 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
   }, [source, playerId])
 
   const periods = personalInsightPeriods(nights, frames, playerId)
-  const latestDate = periods ? new Date(Date.parse(periods.recent.period.end) - 86_400_000).toISOString().slice(0, 10) : null
   const candidates = periods ? ([
-    ['nightWinRate', 'Night win rate', 'decisive nights'],
     ['frameWinRate', 'Frame win rate', 'recorded frames'],
     ['breakHold', 'Break hold', 'breaks with a recorded winner'],
     ['breakSteal', 'Break steal', 'opponent breaks with a recorded winner'],
@@ -70,7 +67,7 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
             : `${row.title} ${row.change > 0 ? 'up' : 'down'} ${Math.abs(row.change).toFixed(1)} points`
           return <article className="insight-card" key={row.key}>
             <h3>{headline}</h3>
-            <dl className="insight-bars">{([['Recent', row.recent], ['Previous', row.previous]] as const).map(([label, measure]) =>
+            <dl className="insight-bars">{([['Latest five', row.recent], ['Prior five', row.previous]] as const).map(([label, measure]) =>
               <div key={label}>
                 <dt>{label}</dt><dd>{format(measure.value!)} · {measure.numerator} / {measure.denominator}</dd>
                 <meter aria-hidden="true" max={maximum} value={measure.value!} />
@@ -79,7 +76,7 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
           </article>
         })}</div>
         <details className="insight-method"><summary>How comparisons work</summary>
-          <p>Equal 28-day periods ending {displayDate(latestDate)}. Each sample needs at least eight observations.</p>
+          <p>The latest five completed nights are compared with the preceding five. Each metric needs at least eight recorded observations per group. Nights must have enough ordering information to establish both groups.</p>
           {visible.map(row => <p key={row.key}>{row.title}: {row.fouls ? 'fouls' : 'wins'} divided by {row.unit}.</p>)}
         </details>
       </> : <p className="stats-note">No clear recent change to highlight.</p>}
