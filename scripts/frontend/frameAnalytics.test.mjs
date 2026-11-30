@@ -61,7 +61,7 @@ test('visible Records, Break Performance and Playing Style render populated obse
  const src=(await readFile(new URL('../../src/features/stats/FrameAnalyticsSections.tsx',import.meta.url),'utf8')).replace(/^import .*$/gm,'')
  const js=ts.transpileModule('const {React,frameAnalytics,getFrameSummary,useState,useEffect}=globalThis.__detailUi; const displayDate=value=>value??"Date unavailable";\n'+src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
  const {FrameAnalyticsSections}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
- const render=()=>{cursor=0;return FrameAnalyticsSections({nights:[night()],playerId:'p'})}
+ const render=()=>{cursor=0;return FrameAnalyticsSections({source:{frames:globalThis.__detailUi.getFrameSummary},nights:[night()],playerId:'p'})}
  render();effects[0]();await new Promise(resolve=>setImmediate(resolve));const tree=render()
  const nodes=n=>n&&typeof n==='object'?[n,...(typeof n.type==='function'?[n.type(n.props)]:n.children).flatMap(nodes)]:[]
  const all=nodes(tree),text=n=>typeof n==='object'&&n?n.children.map(text).join(' '):String(n??'')
@@ -113,4 +113,37 @@ test('pocket percentages retain mapping, sample count and tap selection without 
  assert.ok(all.some(n=>n.props.role==='status'&&text(n).includes('Top middle · 2 of 3 wins · 66.7%')))
  assert.equal(all.filter(n=>n.props['aria-pressed']===true).length,1)
  assert.equal(JSON.stringify(counts),before)
+})
+
+const moduleUrl = text => 'data:text/javascript;base64,' + Buffer.from(ts.transpileModule(text, {
+ compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}
+}).outputText).toString('base64')
+const performanceSource=await readFile(new URL('../../src/features/stats/performance.ts',import.meta.url),'utf8')
+const insightsSource=await readFile(new URL('../../src/features/stats/insights.ts',import.meta.url),'utf8')
+const { comparisonPeriods, personalInsightPeriods, compareMeasurements }=await import(moduleUrl(insightsSource
+ .replace('./frameAnalytics',moduleUrl(source)).replace('./performance',moduleUrl(performanceSource))))
+test('period comparisons keep equal windows across month and leap day boundaries',()=>{
+ assert.deepEqual(comparisonPeriods('2024-03-01',2),{
+  recent:{start:'2024-02-29',end:'2024-03-02'},
+  previous:{start:'2024-02-27',end:'2024-02-29'},
+ })
+ assert.throws(()=>comparisonPeriods('2025-02-29'),RangeError)
+})
+test('insights exclude undated nights, unknown fouls and unverified timing while retaining recorded zero',()=>{
+ const nights=[night('a','2026-02-01',2,1),night('b','2026-01-31',1,1),night('c',null)]
+ const details=[detail([
+  frame(1,'p',{players:[{id:'p',fouls:0},{id:'q',fouls:0}]}),
+  frame(2,'q',{duration_quality:'imported_unverified',players:[{id:'p',fouls:2},{id:'q',fouls:0}]}),
+  frame(3,'p',{players:[{id:'p',fouls:null},{id:'q',fouls:0}]})
+ ],'a')]
+ const {recent,previous}=personalInsightPeriods(nights,details,'p',1)
+ assert.equal(recent.nights,1)
+ assert.deepEqual(recent.foulsPerFrame,{numerator:2,denominator:2,value:1})
+ assert.equal(recent.withoutFouls.value,100)
+ assert.equal(recent.withFouls.value,0)
+ assert.equal(recent.durationBands[0].rate.denominator,2)
+ assert.equal(recent.nightPhases.middle.value,0)
+ assert.equal(previous.draws,1)
+ assert.equal(previous.nightWinRate.value,null)
+ assert.equal(compareMeasurements(recent.foulsPerFrame,previous.foulsPerFrame).difference,null)
 })

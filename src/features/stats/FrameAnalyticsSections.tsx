@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { getFrameSummary } from '../../data/remote/framePerformanceService'
+import type { StatsSource } from './statsSource'
 import { frameAnalytics, type FrameNight } from './frameAnalytics'
 import { displayDate } from '../results/presentation'
 import type { PersonalNight } from './performance'
@@ -20,9 +20,9 @@ export function PocketDistribution({counts,total}:{counts:Record<string,number>;
  {Object.entries(pocketNames).map(([key,label],i)=><button type="button" key={key} className="stats-pocket" data-most-used={total>0&&(counts[key]??0)===Math.max(...Object.values(counts))} style={{left:`${100*(30+(i%3)*160)/380}%`,top:`${100*(30+(i<3?0:160))/220}%`}} aria-pressed={selected===key} aria-label={`${label}: ${percent(key)}, ${counts[key]??0} of ${total} recorded wins`} onClick={()=>setSelected(key)}>{percent(key)}</button>)}
  </div><p className="stats-note pocket-detail" role="status">{selected?`${pocketNames[selected]} · ${counts[selected]??0} of ${total} wins · ${percent(selected)}`:`${total} recorded winning pockets · Tap a pocket for details`}</p></>
 }
-export function FrameAnalyticsSections({nights,playerId,framePerformance}:{nights:PersonalNight[];playerId:string;framePerformance?:ReactNode}) {
+export function FrameAnalyticsSections({source,nights,playerId,framePerformance}:{source:StatsSource;nights:PersonalNight[];playerId:string;framePerformance?:ReactNode}) {
  const [details,setDetails]=useState<FrameNight[]|null>(null),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0)
- useEffect(()=>{let live=true;getFrameSummary(playerId).then(rows=>{if(live){setDetails(rows);setFailed(false)}}).catch(()=>{if(live){setFailed(true);setDetails(null)}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[playerId,retry])
+ useEffect(()=>{let live=true;source.frames(playerId).then(rows=>{if(live){setDetails(rows);setFailed(false)}}).catch(()=>{if(live){setFailed(true);setDetails(null)}}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,playerId,retry])
  const a=frameAnalytics(nights,details,playerId),r=a.records,b=a.breaks,s=a.style,c=a.coverage
  const records:[string,number|null,string][]=[['Most frames in a night',r.mostFrames,''],['Biggest winning margin',r.biggestMargin,'frames'],['Closest victory',r.closestWin,'frames'],['Best frame-winning run',r.longestFrameRun,'frames'],['Biggest comeback',r.biggestComeback,'frames behind'],['Wins after trailing',r.winsAfterTrailing,'nights']]
  const breakRates:[string,typeof b.pot][]=[['Break-pot success',b.pot],['Break hold',b.hold],['Break steal',b.steal]]

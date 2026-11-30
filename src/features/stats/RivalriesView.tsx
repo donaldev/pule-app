@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { getPersonalPerformance } from '../../data/remote/performanceService'
+import type { StatsSource } from './statsSource'
 import { displayDate } from '../results/presentation'
 import { NightTrend } from './NightTrend'
 import { resultFor } from './performance'
@@ -13,10 +13,10 @@ class ProgressionBoundary extends Component<{children:ReactNode;fallback:ReactNo
  static getDerivedStateFromError(){return {failed:true}}
  render(){return this.state.failed?this.props.fallback:this.props.children}
 }
-export function RivalriesView() {
- const [data,setData]=useState<Awaited<ReturnType<typeof getPersonalPerformance>>|null>(null)
+export function RivalriesView({source}:{source:StatsSource}) {
+ const [data,setData]=useState<Awaited<ReturnType<StatsSource['personal']>>|null>(null)
  const [loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0),[selected,setSelected]=useState<{playerId:string;opponentId:string}|null>(null)
- useEffect(()=>{let live=true;getPersonalPerformance().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[retry])
+ useEffect(()=>{let live=true;source.personal().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,retry])
  if(loading)return <p role="status">Loading rivalries…</p>
  if(error)return <section><p role="alert">Your rivalries couldn’t be loaded.</p><button className="button button-secondary" onClick={()=>{setLoading(true);setRetry(n=>n+1)}}>Try again</button></section>
  if(!data?.totals)return <section className="results-empty"><h2>Your rivalries</h2><p>Claim your existing games to see your rivalries.</p><a className="text-button" href="#/account">Account</a></section>

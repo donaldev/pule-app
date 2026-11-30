@@ -92,7 +92,7 @@ test('recent form selects one compact opponent/date/score detail without duplica
  const {MyStatsView}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
  const nodes=n=>n&&typeof n==='object'?[n,...n.children.flatMap(nodes)]:[]
  const text=n=>n&&typeof n==='object'?n.children.map(text).join(' '):String(n??'')
- const render=()=>{cursor=0;return nodes(MyStatsView())}
+ const render=()=>{cursor=0;return nodes(MyStatsView({source:{personal:async()=>null}}))}
  let all=render(),detail=all.filter(n=>n.props.id==='recent-night-detail');assert.equal(detail.length,1)
  const about=all.filter(n=>n.type==='details'&&n.props.className==='stats-about');assert.equal(about.length,1)
  assert.match(text(about[0]),/About these stats/);assert.match(text(about[0]),/older nights saved as final scores/);assert.doesNotMatch(text(about[0]),/unverified/)
@@ -111,4 +111,28 @@ test('recent form selects one compact opponent/date/score detail without duplica
  all.find(n=>n.props['aria-controls']==='additional-trends-content').props.onClick();all=render();assert.equal(all.find(n=>n.props.id==='additional-trends-content').props.hidden,true)
  insight.props.onClick();all=render();assert.equal(all.find(n=>n.props.id==='frame-insights-content').props.hidden,false)
 
+})
+
+test('Stats source shares personal and frame reads, isolates accounts and retries failures', async () => {
+ const src=(await readFile(new URL('../../src/features/stats/statsSource.ts',import.meta.url),'utf8')).replace(/^import .*$/gm,'')
+ const prelude=`
+  const actorAuthorization=async user=>{if(user!==globalThis.statsActor)throw Error('Wrong account');return user}
+  const getPersonalPerformance=async authorization=>{globalThis.statsCalls.personal++; return authorization}
+  const getFrameSummary=async (player,opponent,authorization)=>{
+   globalThis.statsCalls.frames++;
+   if(globalThis.statsCalls.frames===1)throw Error('Temporary error');
+   return [player,authorization]
+  }
+ `
+ const js=ts.transpileModule(prelude+src,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
+ const {createStatsSource}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'))
+ globalThis.statsActor='a';globalThis.statsCalls={personal:0,frames:0}
+ const source=createStatsSource('a')
+ assert.deepEqual(await Promise.all([source.personal(),source.personal()]),['a','a'])
+ await assert.rejects(source.frames('p'),/Temporary/)
+ assert.deepEqual(await Promise.all([source.frames('p'),source.frames('p')]),[['p','a'],['p','a']])
+ assert.deepEqual(globalThis.statsCalls,{personal:1,frames:2})
+ globalThis.statsActor='b'
+ await assert.rejects(source.personal(),/Wrong account/)
+ assert.equal(await createStatsSource('b').personal(),'b')
 })

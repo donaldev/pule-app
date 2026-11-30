@@ -1,6 +1,7 @@
-import { lazy, useEffect, useState } from 'react'
+import { lazy, useEffect, useMemo, useState } from 'react'
 const RivalriesView = lazy(() => import('../stats/RivalriesView').then(m => ({default:m.RivalriesView})))
 const MyStatsView = lazy(() => import('../stats/MyStatsView').then(m => ({default:m.MyStatsView})))
+import { createStatsSource } from '../stats/statsSource'
 import { PageHeading } from '../../components/ui/Primitives'
 import { Icon } from '../../components/ui/Icon'
 import type { SessionState } from '../../data/remote/database.types'
@@ -97,12 +98,13 @@ export function HistoryView({game,groupView=true}:{game:ConnectedGame;groupView?
   </div>
 }
 export function StandingsView({game,personal=false}:{game:ConnectedGame;personal?:boolean}){
+  const source=useMemo(()=>createStatsSource(game.userId),[game.userId])
   const [tab,setTab]=useState<'leaders'|'rivalries'|'personal'>(personal?'personal':'leaders')
   const ranked=rankPlayers(game.standings)
   const rows=ranked
   return <div className="results-page stats-page"><PageHeading label="" title="Stats" />
     <div className="results-tabs stats-tabs" role="group" aria-label="Stats view">{(['personal','rivalries','leaders'] as const).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t==='personal'?'My stats':t==='rivalries'?'Rivalries':'Leaderboards'}</button>)}</div>
-    {tab==='personal'?<MyStatsView/>:tab==='rivalries'?<RivalriesView/>:<>
+    {tab==='personal'?<MyStatsView source={source}/>:tab==='rivalries'?<RivalriesView source={source}/>:<>
     {!game.groups.length ? <section className="personal-connection"><h2>No stats yet</h2><p>Finish a night to start building your record.</p><a className="button" href="#/play">Go to Play</a></section> : <><MatchContext game={game}/>
     <p className="annotation">All time</p>
     {game.listsLoading&&<p role="status">Loading stats…</p>}

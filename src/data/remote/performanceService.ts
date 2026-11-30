@@ -1,9 +1,10 @@
 import { getSupabase } from './supabase'
 import { getPersonalStats, type PersonalStats } from './identityService'
 import type { PersonalNight } from '../../features/stats/performance'
-export async function getPersonalPerformance():Promise<{totals:PersonalStats|null;nights:PersonalNight[]|null}> {
-  const {data,error}=await getSupabase().rpc('get_my_performance',{})
-  if(error && ['PGRST202','42883'].includes(error.code))return {totals:await getPersonalStats(),nights:null}
+export async function getPersonalPerformance(authorization?: string):Promise<{totals:PersonalStats|null;nights:PersonalNight[]|null}> {
+  const request=getSupabase().rpc('get_my_performance',{})
+  const {data,error}=await (authorization ? request.setHeader('Authorization',authorization) : request)
+  if(error && ['PGRST202','42883'].includes(error.code))return {totals:await getPersonalStats(authorization),nights:null}
   if(error)throw new Error('Could not load your performance.')
   const value=data as unknown as {totals:PersonalStats|null;nights:PersonalNight[]}
   if(!value || !Array.isArray(value.nights))throw new Error('Incomplete performance response.')

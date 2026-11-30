@@ -1,7 +1,8 @@
 import { getSupabase } from './supabase'
 import type { FrameNight } from '../../features/stats/frameAnalytics'
-export async function getFrameSummary(expectedPlayerId:string,opponentId:string|null=null):Promise<FrameNight[]|null> {
- const {data,error}=await getSupabase().rpc('get_my_frame_summary',{p_opponent:opponentId})
+export async function getFrameSummary(expectedPlayerId:string,opponentId:string|null=null,authorization?:string):Promise<FrameNight[]|null> {
+ const request=getSupabase().rpc('get_my_frame_summary',{p_opponent:opponentId})
+ const {data,error}=await (authorization ? request.setHeader('Authorization',authorization) : request)
  if(error&&['PGRST202','42883'].includes(error.code))return null
  if(error)throw new Error('Frame details could not be loaded.')
  const v=data as unknown as {player_id:string|null;nights:FrameNight[]}

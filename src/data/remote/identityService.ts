@@ -10,8 +10,9 @@ export async function newInvitationToken() {
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
   return {token,hash:await tokenHash(token)}
 }
-export async function getPersonalStats():Promise<PersonalStats|null> {
-  const {data,error}=await getSupabase().rpc('get_my_player_stats',{})
+export async function getPersonalStats(authorization?: string):Promise<PersonalStats|null> {
+  const request=getSupabase().rpc('get_my_player_stats',{})
+ const {data,error}=await (authorization ? request.setHeader('Authorization',authorization) : request)
   if(error)throw new DatabaseOperationError(error)
   if(data===null)return null
   const s=data as unknown as PersonalStats

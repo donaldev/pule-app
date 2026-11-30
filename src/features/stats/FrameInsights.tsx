@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Line, LineChart, ReferenceDot, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import { getFrameSummary } from '../../data/remote/framePerformanceService'
+import type { StatsSource } from './statsSource'
 import type { FrameNight } from './frameAnalytics'
 import type { PersonalNight } from './performance'
 import { frameInsightsData } from './frameInsightsData'
 import { displayDate } from '../results/presentation'
 import './FrameInsights.css'
 const time=(ms:number|null)=>ms===null?'Not available':`${Math.floor(Math.round(ms/1000)/60)}:${String(Math.round(ms/1000)%60).padStart(2,'0')}`
-export default function FrameInsights({nights,playerId}:{nights:PersonalNight[];playerId:string}) {
+export default function FrameInsights({source,nights,playerId}:{source:StatsSource;nights:PersonalNight[];playerId:string}) {
  const [details,setDetails]=useState<FrameNight[]|null>(null),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0)
  const [nightId,setNight]=useState(''),[view,setView]=useState<'duration'|'fouls'>('duration'),[frameId,setFrame]=useState('')
- useEffect(()=>{let live=true;getFrameSummary(playerId).then(d=>{if(live){setDetails(d);setFailed(false)}}).catch(()=>{if(live)setFailed(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[playerId,retry])
+ useEffect(()=>{let live=true;source.frames(playerId).then(d=>{if(live){setDetails(d);setFailed(false)}}).catch(()=>{if(live)setFailed(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,playerId,retry])
  if(loading)return <p role="status">Loading frame observations…</p>
  if(failed)return <p role="alert">Frame observations couldn’t be loaded. <button type="button" className="text-button" onClick={()=>{setLoading(true);setRetry(n=>n+1)}}>Try again</button></p>
  const available=frameInsightsData(nights,details??[],playerId),selected=available.find(n=>n.night.id===nightId)??available[0]

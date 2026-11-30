@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
-import { getPersonalPerformance } from '../../data/remote/performanceService'
+import type { StatsSource } from './statsSource'
 import { displayDate } from '../results/presentation'
 import { performance, ratio, resultFor } from './performance'
 import { FrameAnalyticsSections } from './FrameAnalyticsSections'
@@ -15,14 +15,14 @@ class HistoryBoundary extends Component<{children:ReactNode;fallback:ReactNode},
 }
 const streak=(value:number|null,range:[number,number]|null)=>value??(range?`${range[0]}–${range[1]}`:'—')
 const number=(n:number|null,suffix='')=>n===null?'—':`${n.toFixed(1)}${suffix}`
-export function MyStatsView() {
-  const [data,setData]=useState<Awaited<ReturnType<typeof getPersonalPerformance>>|null>(null)
+export function MyStatsView({source}:{source:StatsSource}) {
+  const [data,setData]=useState<Awaited<ReturnType<StatsSource['personal']>>|null>(null)
   const [insightsOpened,setInsightsOpened]=useState(false)
   const [insightsLoaded,setInsightsLoaded]=useState(false)
   const [trendsOpen,setTrendsOpen]=useState(false)
   const [selectedNight,setSelectedNight]=useState<string|null>(null)
   const [loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0)
-  useEffect(()=>{let live=true;getPersonalPerformance().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[retry])
+  useEffect(()=>{let live=true;source.personal().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,retry])
   if(loading)return <p role="status">Loading your stats…</p>
   if(error)return <section><p role="alert">Your stats couldn’t be loaded.</p><button className="button button-secondary" onClick={()=>{setLoading(true);setRetry(n=>n+1)}}>Try again</button></section>
   if(!data?.totals)return <section className="results-empty"><h2>Your games</h2><p>Claim your existing games to see your stats.</p><a className="text-button" href="#/account">Account</a></section>
@@ -39,9 +39,9 @@ export function MyStatsView() {
   </section>
 
   {data.nights!==null&&<section className="personal-form personal-performance-history"><h2>Performance over time</h2><HistoryBoundary key={s.player_id} fallback={<><p className="stats-note">Interactive history unavailable.</p><details className="personal-existing-progress"><summary>View performance as text</summary><ol>{p.series.map(day=><li key={day.date}>{displayDate(day.date)} · {number(ratio(day.wins,day.losses),'%')} · {day.wins} wins / {day.wins+day.losses} recorded wins and losses</li>)}</ol></details></>}><Suspense fallback={<div className="personal-history-loading" role="status">Loading performance history…</div>}><PersonalHistoryChart key={s.player_id} nights={data.nights} series={p.series} playerId={s.player_id}/></Suspense></HistoryBoundary></section>}
-  {data.nights!==null&&<section className="personal-secondary frame-insights-section"><DisclosureHeading expanded={insightsOpened} controls="frame-insights-content" onToggle={()=>{setInsightsOpened(!insightsOpened);setInsightsLoaded(true)}}>Frame Insights</DisclosureHeading><div id="frame-insights-content" hidden={!insightsOpened}>{insightsLoaded&&<HistoryBoundary key={s.player_id} fallback={<p className="stats-note">Frame Insights couldn’t load. Your other statistics remain available.</p>}><Suspense fallback={<p role="status">Loading Frame Insights…</p>}><FrameInsights key={s.player_id} nights={data.nights} playerId={s.player_id}/></Suspense></HistoryBoundary>}</div></section>}
+  {data.nights!==null&&<section className="personal-secondary frame-insights-section"><DisclosureHeading expanded={insightsOpened} controls="frame-insights-content" onToggle={()=>{setInsightsOpened(!insightsOpened);setInsightsLoaded(true)}}>Frame Insights</DisclosureHeading><div id="frame-insights-content" hidden={!insightsOpened}>{insightsLoaded&&<HistoryBoundary key={s.player_id} fallback={<p className="stats-note">Frame Insights couldn’t load. Your other statistics remain available.</p>}><Suspense fallback={<p role="status">Loading Frame Insights…</p>}><FrameInsights source={source} key={s.player_id} nights={data.nights} playerId={s.player_id}/></Suspense></HistoryBoundary>}</div></section>}
   <section className="personal-secondary"><h2>Winning streaks</h2><dl className="personal-metrics"><div><dt>Current</dt><dd>{streak(p.current,p.currentRange)}</dd></div><div><dt>Longest</dt><dd>{streak(p.longest,p.longestRange)}</dd></div></dl><p className="stats-note">A loss or draw ends a streak.{(p.currentRange?.[0]!==p.currentRange?.[1]||p.longestRange?.[0]!==p.longestRange?.[1])?' Ranges reflect unknown order within a day.':''}</p></section>
-  {data.nights!==null?<FrameAnalyticsSections key={s.player_id} nights={data.nights} playerId={s.player_id} framePerformance={framePerformance}/>:<section className="personal-secondary"><h2>Frame performance</h2><h3 className="detail-subtitle frame-results-subtitle">Frame results</h3>{framePerformance}</section>}
+  {data.nights!==null?<FrameAnalyticsSections source={source} key={s.player_id} nights={data.nights} playerId={s.player_id} framePerformance={framePerformance}/>:<section className="personal-secondary"><h2>Frame performance</h2><h3 className="detail-subtitle frame-results-subtitle">Frame results</h3>{framePerformance}</section>}
   <section className="personal-form"><h2>Last 10 nights</h2>{p.recent.length?<><p className="stats-note">Newest → oldest · same-day order may be unknown</p><div className="recent-strip" aria-label="Recent results, newest to oldest">{p.recent.map(n=><button type="button" key={n.id} onClick={()=>setSelectedNight(n.id)} className={`form-mark form-${resultFor(n,s.player_id)}`} aria-pressed={recentNight.id===n.id} aria-controls="recent-night-detail" aria-label={`${resultFor(n,s.player_id)} · ${displayDate(n.date)} · ${n.participants.filter(a=>a.player_id!==s.player_id).map(a=>a.name).join(', ')}`}>{resultFor(n,s.player_id)}</button>)}</div><div id="recent-night-detail" className="recent-night-detail" aria-live="polite"><p>{recentNight.participants.filter(a=>a.player_id!==s.player_id).map(a=>a.name).join(' · ')}</p><small>{displayDate(recentNight.date)}</small><p className="form-score">{[...recentNight.participants].sort((a,b)=>Number(b.player_id===s.player_id)-Number(a.player_id===s.player_id)).map(a=>`${a.name} ${a.frames_won??'—'}`).join(' · ')}</p></div></>:<p className="stats-note">Your completed matches will appear here.</p>}</section>
   <section className="personal-secondary personal-existing-progress additional-trends"><DisclosureHeading expanded={trendsOpen} controls="additional-trends-content" onToggle={()=>setTrendsOpen(!trendsOpen)}>Additional trends</DisclosureHeading><div id="additional-trends-content" hidden={!trendsOpen}><h3 className="detail-subtitle">Cumulative wins and losses</h3><NightTrend series={p.series}/>{!p.ordered&&p.series.length>0&&<p className="stats-note">Same-day nights are grouped. No order within a day is implied.</p>}</div></section>
   {s.nights>0&&data.nights===null&&<p className="stats-note">Your totals are ready. Recent form and progress aren’t available yet.</p>}
