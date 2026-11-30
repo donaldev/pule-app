@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
+    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','match_night_invitations.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
     parser.add_argument('--atomic-replay-release', action='store_true', help='Apply the generated atomic replay release bundle locally')
     parser.add_argument('--port', type=int, default=55439)
     parser.add_argument('--upgrade-foundation', action='store_true', help='Seed original two migrations, then upgrade existing synthetic history')
@@ -84,6 +84,16 @@ def main():
             file(ROOT/'supabase/tests/fixtures.sql')
         if args.sql_test:
             file(ROOT/'supabase/tests'/args.sql_test)
+            if args.sql_test == 'match_night_invitations.sql':
+                def accept_open_invitation(account):
+                    response = sql("set role authenticated; "
+                        f"set request.jwt.claim.sub='22000000-0000-0000-0000-{account:012d}';"
+                        "select app.accept_match_invite(repeat('9',64))")
+                    return json.loads(response.splitlines()[-1])['status']
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    statuses = sorted(pool.map(accept_open_invitation, (2, 3)))
+                assert statuses == ['invalid', 'pending']
+                sql("select test.ok(true,'concurrent claimants cannot both reserve one open link')")
             if args.sql_test == 'persistent_match_lobby.sql':
                 def open_lobby(_):
                     response = sql("set role authenticated; "

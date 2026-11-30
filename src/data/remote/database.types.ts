@@ -135,6 +135,11 @@ export interface Database {
       create_venue: { Args: { p_operation: UUID; p_group: UUID; p_name: string }; Returns: SetupResult }
       adopt_rule_version: { Args: { p_operation: UUID; p_group: UUID; p_label: string; p_confirm_review: boolean }; Returns: SetupResult }
       get_my_memberships: { Args: Record<never, never>; Returns: { group_id: UUID; role: 'viewer' | 'scorer' | 'admin' | 'owner' }[] }
+      create_match_invite: { Args: { p_session: UUID; p_token_hash: string; p_email?: string | null; p_player?: UUID | null }; Returns: UUID }
+      preview_match_invite: { Args: { p_token: string }; Returns: Json }
+      accept_match_invite: { Args: { p_token: string }; Returns: Json }
+      decide_match_invite: { Args: { p_session: UUID; p_invite: UUID; p_decision: 'approve' | 'decline' | 'revoke' }; Returns: string }
+      get_match_invites: { Args: { p_session: UUID }; Returns: Json }
       get_my_play_nights: { Args: Record<never,never>; Returns: Json }
       get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }
       update_match_lobby: { Args: Command<{ p_action: 'venue' | 'breaker' | 'remove' | 'previous_guest' | 'cancel'; p_player?: UUID | null; p_venue?: string | null }>; Returns: { session_id: UUID; revision: number } }

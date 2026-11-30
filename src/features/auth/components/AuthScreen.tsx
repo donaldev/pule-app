@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { PageHeading } from '../../../components/ui/Primitives'
 import { signIn, signUp, resendConfirmation, signInWithGoogle } from '../services/authService'
 import { errorMessage } from '../../connected/useConnectedGame'
-export function AuthScreen({ initialError = '' }: { initialError?: string }) {
+export function AuthScreen({ initialError = '', invited = false }: { initialError?: string; invited?: boolean }) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,7 +20,7 @@ export function AuthScreen({ initialError = '' }: { initialError?: string }) {
     } catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
   }
   return <div className="narrow-page connected-form">
-    <PageHeading label="The next frame" title={mode === 'signin' ? 'Back at the table.' : 'Make it your night.'}>Your opponents. Your matches. Your history.</PageHeading>
+    {!invited && <PageHeading label="The next frame" title={mode === 'signin' ? 'Back at the table.' : 'Make it your night.'}>Your opponents. Your matches. Your history.</PageHeading>}
     <div className="insight-tabs" role="group" aria-label="Account action">
       <button disabled={busy} aria-pressed={mode === 'signin'} onClick={() => { setMode('signin'); setError(''); setMessage('') }}>Sign in</button>
       <button disabled={busy} aria-pressed={mode === 'signup'} onClick={() => { setMode('signup'); setError(''); setMessage('') }}>Create account</button>
@@ -38,6 +38,6 @@ export function AuthScreen({ initialError = '' }: { initialError?: string }) {
       try { await resendConfirmation(email.trim()); setMessage('If confirmation is available for this address, an email has been requested. Check your inbox.') }
       catch (e) { setError(errorMessage(e)) } finally { setBusy(false) }
     }}>Resend confirmation email</button>
-    <p className="annotation">Confirm your email, then head to Play. Your player history stays separate until linked.</p>
+    {!invited && <p className="annotation">Confirm your email, then head to Play. Your player history stays separate until linked.</p>}
   </div>
 }

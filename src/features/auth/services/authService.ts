@@ -47,7 +47,7 @@ function authReturnUrl() {
   if(origin.protocol!=='https:' && !['localhost','127.0.0.1','[::1]'].includes(origin.hostname)) throw new Error('Use HTTPS or localhost for secure sign-in.')
   return origin.origin+'/'
 }
-const returnRoutePattern = /^#\/(account|home|play|claim\/[a-f0-9]{64}|play\/night\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/
+const returnRoutePattern = /^#\/(account|home|play|claim\/[a-f0-9]{64}|join\/[a-f0-9]{64}|play\/night\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/
 function saveReturnRoute() {
   const route=window.location.hash
   try { window.sessionStorage.removeItem(returnKey) } catch { /* No stale return route. */ }

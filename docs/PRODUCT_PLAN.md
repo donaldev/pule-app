@@ -356,9 +356,11 @@ The architecture review recommends match-scoped participation and scoring,
 with groups reserved for optional communities. Revised Phase 2 replaced the
 unpublished group-based migration with a match-scoped foundation that preserves
 legacy access and reuses identity, scoring, recovery and statistics. Phase 3
-adds a persistent pre-match lobby on the same match ID. The next phase adds
-secure invitations and shared live updates. Open links need recipient acceptance
-and organiser approval, while targeted invitations need recipient acceptance.
+adds a persistent pre-match lobby on the same match ID. Phase 4 adds secure
+QR, share and targeted email links into that lobby. Open links need recipient
+acceptance and organiser approval, while targeted invitations need recipient
+acceptance. Email invitations use the organiser’s mail app. Shared live
+match updates remain a later phase.
 Participant reads, delegated scoring, audited amendments and consented
 recording access are separate permissions.
 [Product direction, architecture recommendation and rollout plan](PLAY_TOGETHER.md)

@@ -106,7 +106,7 @@ and its setup-context table and RPC remain absent.
 
 ### Phase 3 delivery — Persistent pre-match lobby
 
-Implemented locally. Play opens or resumes the organiser’s one open draft.
+Deployed from `45d72c5` with migration `202611300002`. Play opens or resumes the organiser’s one open draft.
 The lobby URL is `#/play/night/<match-id>` and remains a valid entry after
 start, when it opens the same match's scoring view. Sign-in and same-browser
 confirmation preserve this allowlisted destination. Future invitations can
@@ -126,7 +126,42 @@ drafts have no sporting result and disappear from Play. The organiser can
 resume independent or legacy live matches from Play.
 
 [202611300002_persistent_match_lobby.sql](../supabase/migrations/202611300002_persistent_match_lobby.sql)
-is pending. Before applying it, check for duplicate open independent drafts
-per organiser. The unique constraint intentionally fails if such data exists.
-Invitations, QR, email delivery, live synchronisation, scorer delegation UI,
-new guest claiming and consented independent uploads remain deferred.
+was applied after confirming no duplicate open independent drafts.
+The public Cloudflare Pages build serves the Phase 3 lobby.
+
+### Phase 4 delivery — Secure match-night invitations
+
+Implemented locally. The Add player panel offers a QR code, native link
+sharing with a copy fallback, targeted email links and invitations for
+previous registered opponents derived from authorised history. Existing
+guest choices remain available. QR codes are generated on-device with the
+MIT-licensed `qrcode-generator` package. There is no direct match-invitation
+email sender. The targeted flow opens a prefilled message in the organiser’s
+email app and also offers a copyable link.
+
+Each single-use invitation expires after 24 hours and stores only a hash of
+its random secret. Open links need a join request and organiser approval.
+Email targets must match the verified account email. Previous-opponent
+targets are bound to the linked sporting player. Possession of an unused
+link reveals only organiser name, venue and match status. The intended
+participant gains roster access after acceptance and any required approval.
+A reopened accepted link leads the authorised participant to the current
+match state.
+
+Acceptance, approval and Start serialize on the same match row. Retries are
+idempotent and roster entries are unique. A cancelled or started lobby denies
+new join requests and approvals. The organiser can approve or decline a join
+request and revoke pending invitations. Short foreground refresh checks update
+the organiser’s requests and waiting recipients without live scoring sync.
+The allowlisted invite destination survives sign-up, same-browser confirmation
+and OAuth. If confirmation is completed elsewhere, reopen the original
+invitation in the browser where you sign in.
+
+[202611300003_match_night_invitations.sql](../supabase/migrations/202611300003_match_night_invitations.sql)
+is pending. It adds private invitation records and the limited signed-out
+preview. It checks anonymous privileges before committing so that enabling
+the preview cannot expose another app object. The existing anonymous
+Storage fence continues to deny writes. Independent guest claiming, full
+live synchronisation, scorer delegation UI and recording uploads remain
+deferred. Physical QR scanning, native sharing and email-client testing are
+still open.

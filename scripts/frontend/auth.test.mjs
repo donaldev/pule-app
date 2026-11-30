@@ -135,3 +135,21 @@ test('signup confirmation returns to the same allowlisted match-night lobby', as
   await callback.initializeAuth()
   assert.equal(new URL(window.location.href).hash, route)
 })
+test('email confirmation restores a match invitation without putting its secret in the redirect URL', async () => {
+  const route = '#/join/' + 'a'.repeat(64)
+  const storage = new Map()
+  let request
+  const signup = await service({ signUp: async args => {
+    request = args
+    return { data: { session: null }, error: null }
+  } }, 'https://pule.example.invalid/' + route, storage)
+  await signup.signUp('invite@example.invalid', 'synthetic-password')
+  assert.equal(storage.get('pule:auth-return'), route)
+  assert.equal(request.options.emailRedirectTo, 'https://pule.example.invalid/')
+  const callback = await service({
+    exchangeCodeForSession: async () => ({ error: null }),
+    getSession: async () => ({ data: { session: { user: { id: 'invitee' } } }, error: null }),
+  }, 'https://pule.example.invalid/?code=synthetic', storage)
+  await callback.initializeAuth()
+  assert.equal(new URL(window.location.href).hash, route)
+})

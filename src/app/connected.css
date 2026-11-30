@@ -1858,3 +1858,13 @@
 .connected-app .modal:has(.lobby-dialog) { color:var(--text); background:var(--surface); border-color:var(--line); }
 .lobby-dialog .connected-actions { flex-wrap:wrap; }
 .lobby-dialog .connected-actions .button { width:auto; flex:1; }
+
+/* Private match invitations share the lobby's compact controls. */
+.match-invite-entry .lobby-panel p { margin:0; }
+.invite-tools, .invite-share { display:grid; gap:8px; }
+.invite-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.lobby-dialog .invite-actions .button { flex:1 1 auto; width:auto; min-height:44px; }
+.lobby-dialog .invite-share img { width:min(100%, 260px); height:auto; justify-self:center; }
+.lobby-invitations .lobby-roster li { flex-wrap:wrap; }
+.lobby-invitations .invite-request-actions { display:flex; gap:8px; }
+.lobby-invitations .invite-request-actions .button { width:auto; background:var(--brass); color:#171712; padding-inline:12px; }

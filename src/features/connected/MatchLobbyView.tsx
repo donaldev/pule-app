@@ -4,6 +4,7 @@ import { Modal, PageHeading } from '../../components/ui/Primitives'
 import { PuleLoading } from '../../components/ui/PuleLoading'
 import { matchLobbyPath } from '../../app/matchNavigation'
 import { addLobbyGuest, getMatchLobby, listPlayNights, openMatchLobby, saveLobbyChange, type MatchLobby, type PlayNight } from '../../data/remote/matchLobbyService'
+import { CreateMatchInvitations, MatchInviteRequests, useMatchInvitations } from './MatchInvitations'
 import type { ConnectedGame } from './useConnectedGame'
 
 function lobbyError(error: unknown) {
@@ -99,6 +100,15 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   useEffect(() => { void load() }, [load])
 
   const match = lobby?.match
+  const invitations = useMatchInvitations(game.userId, id, lobby?.can_manage === true)
+  useEffect(() => {
+    const status = invitations.overview
+    if (pending || !match || !status) return
+    if (status.revision > match.session.revision || status.status !== 'draft') {
+      void fetchLobby().catch(failure => setError(lobbyError(failure)))
+    }
+  }, [fetchLobby, invitations.overview, match, pending])
+
   const locked = !lobby?.can_manage || pending || loading || game.busy || !game.ready || !!game.intent
   async function save(run: (operation: string, revision: number) => Promise<unknown>, onSaved?: () => void) {
     if (!match || locked) return
@@ -180,8 +190,12 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
         </li>
       })}</ul>
       {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add player</button>}
-      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Add a guest to play your first frame.' : 'Waiting for the organiser to add a player.'}</p>}
+      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Invite a player or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
     </section>
+
+    {lobby.can_manage && <MatchInviteRequests userId={game.userId} matchId={id}
+      overview={invitations.overview} disabled={locked} onChange={() => void invitations.refresh()} />}
+    {invitations.error && <p className="annotation" role="status">{invitations.error}</p>}
 
     <section className="lobby-panel lobby-settings" aria-label="Match details">
       <div><label htmlFor="lobby-venue">Venue</label>
@@ -216,7 +230,11 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
 
     {adding && <Modal title="Add player" onClose={() => { if (!pending) { setAdding(false); setError('') } }}>
       <div className="connected-form lobby-dialog">
-        {guests.length > 0 && <section aria-label="Saved guests"><h3>Previous opponents and saved guests</h3>
+        <CreateMatchInvitations userId={game.userId} matchId={id} opponents={invitations.overview?.opponents ?? []}
+          disabled={locked} onChange={() => void invitations.refresh()} />
+        {invitations.overview?.invites.some(invite => invite.state === 'requested')
+          && <p className="annotation" role="status">A player is waiting to join. Close this panel to review the request.</p>}
+        {guests.length > 0 && <section aria-label="Saved guests"><h3>Saved guests</h3>
           <ul className="lobby-roster">{guests.map(guest => <li key={guest.id}>
             <span className="lobby-player"><strong>{guest.name}</strong><small>{guest.played ? 'Played before' : 'Saved guest'}</small></span>
             <button className="text-button" aria-label={`Add ${guest.name}`} disabled={locked} onClick={() => void change({
