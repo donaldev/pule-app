@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Icon } from '../../components/ui/Icon'
 import { displayDate } from '../results/presentation'
 import { frameAnalytics, type FrameNight } from './frameAnalytics'
 import { compareMeasurements, personalInsightPeriods } from './insights'
@@ -42,42 +43,59 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
       && frame.elapsed_ms !== null && frame.elapsed_ms > 0)
   const fastest = measuredWins.reduce((best, frame) => Math.min(best, frame.elapsed_ms!), Infinity)
   const seconds = Math.round(fastest / 1000)
+  const tendencies = [
+    { label: 'Wins on your break', rate: breaks.hold },
+    { label: 'Wins on the opponent’s break', rate: breaks.steal },
+  ].filter(({ rate }) => rate.total >= 8 && rate.percent !== null)
   const achievements = [
-    Number.isFinite(fastest) && { label: 'Fastest measured win', value: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, note: `${measuredWins.length} timed wins` },
-    !!records.biggestComeback && { label: 'Biggest comeback', value: records.biggestComeback, note: `Frames behind · ${coverage.comebackNights} complete nights` },
-    !!breaks.goldenBreaks && { label: 'Golden breaks', value: breaks.goldenBreaks, note: `${coverage.events} wins with a recorded win type` },
-    !!longest && { label: 'Longest night-winning streak', value: longest, note: 'Consecutive head-to-head wins' },
-    !!records.mostFrames && { label: 'Most frames won in a night', value: records.mostFrames, note: `${coverage.nights} recorded nights` },
+    Number.isFinite(fastest) && { icon: 'clock' as const, label: 'Fastest measured win', value: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`, note: `${measuredWins.length} timed wins` },
+    !!records.biggestComeback && { icon: 'undo' as const, label: 'Biggest comeback', value: records.biggestComeback, note: `Frames behind · ${coverage.comebackNights} complete nights` },
+    !!breaks.goldenBreaks && { icon: 'target' as const, label: 'Golden breaks', value: breaks.goldenBreaks, note: `${coverage.events} wins with a recorded win type` },
+    longest !== null && longest > 1 && { icon: 'trophy' as const, label: 'Longest win streak', value: longest, note: 'Consecutive head-to-head wins' },
+    !!records.mostFrames && { icon: 'chart' as const, label: 'Most frame wins in a night', value: records.mostFrames, note: `${coverage.nights} recorded nights` },
   ].filter(record => record !== false)
 
   return <>
     <section className="insight-section" aria-labelledby="personal-insights-title">
       <h2 id="personal-insights-title">What stands out</h2>
       {visible.length > 0 && periods ? <>
-        <p className="stats-note">Two 28-day periods ending {displayDate(latestDate)}, your latest recorded night.</p>
+
         <div className="insight-grid">{visible.map(row => {
           const maximum = row.fouls ? Math.max(1, row.recent.value!, row.previous.value!) : 100
           const format = (value: number) => row.fouls ? value.toFixed(2) : `${value.toFixed(1)}%`
+          const relativeFouls = row.fouls && row.previous.value! > 0
+            ? Math.round(Math.abs(row.change) / row.previous.value! * 100) : null
+          const headline = row.fouls
+            ? `${relativeFouls === null ? Math.abs(row.change).toFixed(2) : relativeFouls + '%'} ${row.change < 0 ? 'fewer' : 'more'} fouls per frame`
+            : `${row.title} ${row.change > 0 ? 'up' : 'down'} ${Math.abs(row.change).toFixed(1)} points`
           return <article className="insight-card" key={row.key}>
-            <p className="insight-label">{row.positive ? 'Improved' : 'Room to improve'}</p>
-            <h3>{row.title}</h3>
-            <strong className="insight-value">{format(row.recent.value!)}</strong>
-            <p>{row.change > 0 ? 'Up' : 'Down'} {Math.abs(row.change).toFixed(row.fouls ? 2 : 1)}
-              {row.fouls ? ' fouls per frame' : ' percentage points'} compared with the previous period.</p>
+            <h3>{headline}</h3>
             <dl className="insight-bars">{([['Recent', row.recent], ['Previous', row.previous]] as const).map(([label, measure]) =>
               <div key={label}>
                 <dt>{label}</dt><dd>{format(measure.value!)} · {measure.numerator} / {measure.denominator}</dd>
                 <meter aria-hidden="true" max={maximum} value={measure.value!} />
               </div>)}</dl>
-            <small>{row.unit}{row.fouls ? ' · fouls divided by recorded frames' : ' · wins divided by opportunities'}</small>
+
           </article>
         })}</div>
-      </> : <p className="stats-note">No clear change to highlight. Comparisons need at least eight observations in each period and a noticeable difference.</p>}
+        <details className="insight-method"><summary>How comparisons work</summary>
+          <p>Equal 28-day periods ending {displayDate(latestDate)}. Each sample needs at least eight observations.</p>
+          {visible.map(row => <p key={row.key}>{row.title}: {row.fouls ? 'fouls' : 'wins'} divided by {row.unit}.</p>)}
+        </details>
+      </> : <p className="stats-note">No clear recent change to highlight.</p>}
     </section>
+    {tendencies.length > 0 && <section className="insight-section" aria-labelledby="break-tendencies-title">
+      <h2 id="break-tendencies-title">Your break game</h2>
+      <dl className="insight-card insight-bars insight-tendencies">{tendencies.map(({ label, rate }) => <div key={label}>
+        <dt>{label}</dt><dd><strong>{Math.round(rate.percent!)}%</strong> <span>· {rate.won}/{rate.total}</span></dd>
+        <meter aria-hidden="true" max={100} value={rate.percent!} />
+      </div>)}</dl>
+      <details className="insight-method"><summary>What counts</summary><p>Career frames with both the breaker and winner recorded.</p></details>
+    </section>}
     {achievements.length > 0 && <section className="insight-section" aria-labelledby="personal-achievements-title">
-      <h2 id="personal-achievements-title">Personal achievements</h2>
+      <h2 id="personal-achievements-title">Personal bests</h2>
       <dl className="insight-grid insight-records">{achievements.map(record => <div className="insight-card" key={record.label}>
-        <dt>{record.label}</dt><dd className="insight-value">{record.value}</dd><small>{record.note}</small>
+        <Icon name={record.icon} size={18} /><dt>{record.label}</dt><dd className="insight-value" title={record.note}>{record.value}<span className="sr-only"> · {record.note}</span></dd>
       </div>)}</dl>
     </section>}
   </>

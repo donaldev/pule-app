@@ -30,15 +30,29 @@ export function MyStatsView({source}:{source:StatsSource}) {
   if(!data?.totals)return <section className="results-empty"><h2>Your games</h2><p>Claim your existing games to see your stats.</p><a className="text-button" href="#/account">Account</a></section>
   const s=data.totals, p=performance(s,data.nights)
   const framePerformance=<dl className="personal-metrics"><div><dt>Won</dt><dd>{s.frames_won}</dd></div><div><dt>Lost</dt><dd>{s.frames_lost??'—'}</dd></div><div><dt>Win rate</dt><dd>{number(ratio(s.frames_won,s.frames_lost),'%')}</dd></div><div><dt>Won per night</dt><dd>{number(p.avgWon)}</dd></div><div><dt>Lost per night</dt><dd>{number(p.avgLost)}</dd></div></dl>
+  const careerRate=ratio(s.wins,s.losses)
   const recentNight=p.recent.find(n=>n.id===selectedNight)??p.recent[0]
   return <div className="my-performance insight-first-stats">
   <section className="insight-form" aria-labelledby="current-form-title">
     <h2 id="current-form-title">Current form</h2>
-    <div className="insight-form-values">
-      <div><strong>{streak(p.current,p.currentRange)}</strong><span>{p.current === 1 ? 'Night in a row won' : 'Consecutive night wins'}</span></div>
-      <div><strong>{number(ratio(s.wins,s.losses),'%')}</strong><span>Career decisive-night win rate</span></div>
+    <div className="career-summary">
+      <div className="career-win-rate">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="18" />
+          {careerRate !== null && careerRate > 0 && <circle className="career-ring-value" cx="22" cy="22" r="18" pathLength="100"
+            strokeDasharray={`${careerRate} 100`} transform="rotate(-90 22 22)" />}
+        </svg>
+        <strong>{careerRate === null ? '—' : `${Math.round(careerRate)}%`}</strong>
+      </div>
+      <div>
+        <p className="career-caption">Career win rate <small>Decisive nights</small></p>
+        <dl className="career-record">
+          {([['W', 'Wins', s.wins], ['L', 'Losses', s.losses], ['D', 'Draws', s.draws]] as const).map(([short, label, total]) =>
+            <div key={short}><dt><abbr title={label}>{short}</abbr></dt><dd>{total}</dd></div>)}
+        </dl>
+      </div>
     </div>
-    <p>{s.wins} wins · {s.losses} losses · {s.draws} draws</p>
+    {(p.current ?? p.currentRange?.[0] ?? 0) > 1 && <p className="career-streak"><strong>{streak(p.current,p.currentRange)}</strong> night win streak</p>}
     {p.recent.length > 0 && <>
       <ul className="insight-form-strip" aria-label="Recent nights, oldest to newest">
         {p.recent.toReversed().map(night => {
@@ -47,9 +61,9 @@ export function MyStatsView({source}:{source:StatsSource}) {
           return <li key={night.id} className={`form-mark form-${result}`} aria-label={`${label} · ${displayDate(night.date)}`}>{result}</li>
         })}
       </ul>
-      <p className="stats-note">Last {p.recent.length} dated nights.{!p.ordered && ' Same-day order may be unknown.'}</p>
+      <p className="stats-note">Recent nights · oldest to newest</p>
     </>}
-    {p.currentRange && p.currentRange[0] !== p.currentRange[1] && <p className="stats-note">Same-day order leaves a range for your current streak.</p>}
+
     {s.nights === 0 && <p>Finish your first match to start your record.</p>}
   </section>
   {data.nights && s.nights > 0 && <StatsHighlights key={s.player_id} source={source} nights={data.nights} playerId={s.player_id} longest={p.longest} />}
