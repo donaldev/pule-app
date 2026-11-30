@@ -10,24 +10,62 @@ import { getSessionState } from '../../data/remote/scoringService'
 import type { ConnectedGame } from '../connected/useConnectedGame'
 import { MatchContext } from '../connected/MatchContext'
 import { participantKey, playerContextLabel } from '../connected/matchupPresentation'
-import { displayDate, frameRate, headToHead, nightOutcome, rankPlayers } from './presentation'
+import { displayDate, frameRate, nightOutcome, rankPlayers } from './presentation'
 
-export function PersonalHome({ name, game }: {name:string;game:ConnectedGame}) {
-  const results=useNightResults(game,true)
-  const latestId=[...game.sessions].filter(s=>s.status==='finalized').sort((a,b)=>(b.occurred_on??'').localeCompare(a.occurred_on??''))[0]?.id
-  const latest=results.states.find(s=>s.session.id===latestId)
-  const players=rankPlayers(game.standings).slice(0,2)
-  const rivalry=players.length===2?headToHead(results.states,players[0].player_id,players[1].player_id):null
-  const active=game.sessions.find(s=>s.status==='active' && results.states.some(saved=>saved.session.id===s.id && saved.session.status==='active'))
-  return <div className="personal-home"><PageHeading label={name || ''} title="Home" />
-    <a className="button home-play" href={active?`#/session/${active.id}`:'#/play'}><Icon name="play" />{active?'Resume match':'Start match'}<Icon name="arrow" /></a>
-    {active && <p className="home-active-context">{game.options?.venues.find(v=>v.id===active.venue_id)?.display_name ?? 'Match in progress'} · <a href="#/play">Start a new match</a></p>}
-    {game.groups.length>0&&<MatchContext game={game}/>}
-    {game.loading||game.listsLoading||results.loading?<p role="status">Loading results…</p>:null}
-    {(game.error||results.failures.length>0)&&<p role="alert">Some results couldn’t be loaded. <button className="text-button" onClick={()=>{game.refresh();results.retry()}}>Try again</button></p>}
-    {latest && <section className="home-results"><div className="section-title"><h2>Latest result</h2><a href="#/matches">History <Icon name="arrow" /></a></div><NightCard state={latest} game={game}/></section>}
-    {!latest&&!game.loading&&!game.listsLoading&&!results.loading&&!game.error&&!results.failures.length&&<p className="home-first-match">{active?'Your result will appear here when the match finishes.':'Choose your players and venue to get the first match underway.'}</p>}
-    {rivalry&&rivalry.nights>0&&!results.loading&&!results.failures.length&&!game.error&&<section className="home-rivalry"><div className="section-title"><h2>Head to head</h2></div><div className="rivalry-score"><span>{players[0].display_name}</span><strong>{rivalry.wins}<small>night wins</small></strong><i>–</i><strong>{rivalry.losses}<small>night wins</small></strong><span>{players[1].display_name}</span></div><p>{rivalry.draws} draws · {rivalry.nights} two-player nights</p>{game.sessions.length===100&&<small>Last 100 nights</small>}</section>}
+export function PersonalHome({ name, game }: { name: string; game: ConnectedGame }) {
+  // The existing session list is ordered newest first. Load details for one result only.
+  const latestId = game.sessions.find(session => session.status === 'finalized')?.id
+  const active = game.sessions.find(session => session.status === 'active')
+  const { groupId, listsLoading } = game
+  const [retry, setRetry] = useState(0)
+  const [result, setResult] = useState<{ id: string; group: string; state: SessionState | null } | null>(null)
+
+  useEffect(() => {
+    if (!latestId || listsLoading) return
+    let live = true
+    getSessionState(latestId).then(state => {
+      if (live) setResult({ id: latestId, group: groupId, state: state.session.group_id === groupId && state.session.id === latestId && state.session.status === 'finalized' ? state : null })
+    }).catch(() => {
+      if (live) setResult({ id: latestId, group: groupId, state: null })
+    })
+    return () => { live = false }
+  }, [groupId, latestId, listsLoading, retry])
+
+  const selected = result?.id === latestId && result?.group === groupId ? result : null
+  const loading = game.loading || listsLoading || (!!latestId && !selected && !game.error)
+  const failed = !!game.error || (!!selected && !selected.state)
+  const personal = game.standings.find(row => row.player_id === game.matchupCatalog?.player_id)
+  const decisive = personal ? personal.wins + personal.losses : 0
+  const highlight = personal && decisive >= 8 && personal.wins > personal.losses && !game.error ? personal : null
+
+  return <div className="personal-home">
+    <PageHeading label={name} title="Home" />
+    <a className="button home-play" href={active ? `#/session/${active.id}` : '#/play'}>
+      <Icon name="play" />{active ? 'Resume match night' : 'Start match night'}<Icon name="arrow" />
+    </a>
+    {active && <p className="home-active-context">{game.options?.venues.find(v => v.id === active.venue_id)?.display_name ?? 'Match in progress'} · <a href="#/play">Start a new match</a></p>}
+    <nav className="home-collections" aria-label="Your collections">
+      <a href="#/account/shots"><Icon name="target" />My Shots<Icon name="arrow" size={16} /></a>
+      <a href="#/account/replays"><Icon name="video" />My Replays<Icon name="arrow" size={16} /></a>
+    </nav>
+    {game.groups.length > 0 && <MatchContext game={game} />}
+    {selected?.state && <section className="home-results">
+      <div className="section-title"><h2>Latest result</h2><a href="#/matches">History <Icon name="arrow" /></a></div>
+      <NightCard state={selected.state} game={game} />
+    </section>}
+    {loading && !selected?.state && <p role="status">Loading latest result…</p>}
+    {failed && !loading && <p role="alert">The latest result couldn’t be loaded. <button className="text-button" onClick={() => { setResult(null); if (game.error) game.refresh(); else setRetry(value => value + 1) }}>Try again</button></p>}
+    {!latestId && !loading && !failed && <section className="home-first-match">
+      <h2>{active ? 'Match night in progress' : 'Your first match night'}</h2>
+      <p>{active ? 'Your scoreboard will appear here when the night finishes.' : 'Pick your players and venue to get started. Your latest result will appear here.'}</p>
+    </section>}
+    {highlight && <a className="home-highlight" href="#/stats/personal">
+      <Icon name="trophy" />
+      <span><strong>{Math.round(100 * highlight.wins / decisive)}% of head-to-head nights won</strong>
+        <small>{highlight.wins} of {decisive} decisive nights in this group · {highlight.draws} {highlight.draws === 1 ? 'draw' : 'draws'}</small>
+      </span>
+      <Icon name="arrow" size={18} />
+    </a>}
   </div>
 }
 function useNightResults(game:ConnectedGame, enabled:boolean) {

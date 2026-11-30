@@ -107,14 +107,16 @@ Leaderboards should answer: Where do I rank among other players?
 
 Home should be an actionable starting point, not another statistics dashboard.
 
-- [ ] Prioritise Start Match and Resume Match.
-- [ ] Latest result with direct access to match history.
-- [ ] Useful recent activity and personal highlights.
-- [ ] Convenient access to My Replays and My Shots.
-- [ ] Concise performance summary linking to Stats.
-- [ ] Remove the large permanent head-to-head card and unnecessary duplication of Rivalries and Leaderboards.
-- [ ] Make Home useful for new users with little or no playing history.
-- [ ] Avoid overcrowding the screen.
+- [x] Prioritise Start Match and Resume Match.
+- [x] Latest result with direct access to match history.
+- [x] Useful recent activity and personal highlights.
+- [x] Convenient access to My Replays and My Shots.
+- [x] Concise performance summary linking to Stats.
+- [x] Remove the large permanent head-to-head card and unnecessary duplication of Rivalries and Leaderboards.
+- [x] Make Home useful for new users with little or no playing history.
+- [x] Avoid overcrowding the screen.
+
+Home fetches details for only the latest completed night. The optional My Stats link uses existing group standings and needs at least eight decisive nights and a winning record. Draws are shown separately. My Stats hides its comparison section when no comparison qualifies.
 
 ## Phase 6 — Unified Pule design
 
@@ -131,3 +133,6 @@ Bring the rest of Pule up to the visual standard established by Shots.
 - [ ] Consistent branded loading experiences.
 - [ ] Accessible contrast and touch targets.
 - [ ] Preserve the speed and simplicity of live match scoring.
+
+- [ ] Rivalries: refine head-to-head and recent-form spacing and align optional details with the shared Stats visual hierarchy.
+- [ ] Leaderboards: check compact column spacing, shared-place legibility and ranking details on narrow screens.

@@ -53,10 +53,8 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
   ].filter(record => record !== false)
 
   return <>
-    <section className="insight-section" aria-labelledby="personal-insights-title">
+    {visible.length > 0 && <section className="insight-section" aria-labelledby="personal-insights-title">
       <h2 id="personal-insights-title">What stands out</h2>
-      {visible.length > 0 && periods ? <>
-
         <div className="insight-grid">{visible.map(row => {
           const maximum = row.fouls ? Math.max(1, row.recent.value!, row.previous.value!) : 100
           const format = (value: number) => row.fouls ? value.toFixed(2) : `${value.toFixed(1)}%`
@@ -79,8 +77,7 @@ export function StatsHighlights({ source, nights, playerId, longest }: {
           <p>The latest five completed nights are compared with the preceding five. Each metric needs at least eight recorded observations per group. Nights must have enough ordering information to establish both groups.</p>
           {visible.map(row => <p key={row.key}>{row.title}: {row.fouls ? 'fouls' : 'wins'} divided by {row.unit}.</p>)}
         </details>
-      </> : <p className="stats-note">No clear recent change to highlight.</p>}
-    </section>
+    </section>}
     {tendencies.length > 0 && <section className="insight-section" aria-labelledby="break-tendencies-title">
       <h2 id="break-tendencies-title">Your break game</h2>
       <dl className="insight-card insight-bars insight-tendencies">{tendencies.map(({ label, rate }) => <div key={label}>

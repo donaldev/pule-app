@@ -539,16 +539,16 @@
 .connected-app :is(.personal-home,.night-setup,.play-welcome) :is(.annotation,.muted) { color: var(--muted); }
 .connected-app :is(.personal-home,.night-setup,.play-welcome) button:disabled { opacity: .7; }
 .connected-app :is(.personal-home,.night-setup,.play-welcome) :focus-visible { outline-color: var(--brass); }
-.personal-home .home-play { min-height: 64px; margin-bottom: 10px; padding: 16px 18px; font-size: 18px; box-shadow: 0 6px 20px #0004; }
+.personal-home .home-play { min-height: 56px; margin-bottom: 0; padding: 12px 16px; font-size: 18px; }
 .home-active-context { margin-bottom: 18px; color: var(--muted); font-size: 13px; }
 .home-active-context a { color: #E2C68E; text-decoration: underline; text-underline-offset: 3px; }
-.personal-home .home-results { margin-block: 18px; }
+.personal-home .home-results { margin-block: 12px; }
 .personal-home .night-result-card { background: var(--felt); color: var(--text); border: 0; box-shadow: none; }
 .personal-home .night-result-meta, .personal-home .night-result-footer { color: #CED4C8; }
 .personal-home .night-result-footer { border: 0; padding-top: 4px; }
 .personal-home .result-winner > span { color: var(--text); text-decoration: none; }
 .personal-home .pair-result .night-scorelines > div:first-child:after { color: var(--muted); }
-.personal-home .result-badge { background: var(--walnut); color: #F0D6A5; }
+.personal-home .result-badge { background: var(--surface); color: #F0D6A5; }
 .personal-home .home-rivalry { background: #281F19; border: 0; box-shadow: none; }
 .personal-home .rivalry-score > strong { color: var(--text); }
 .personal-home .rivalry-score i { color: var(--brass); }
@@ -1757,3 +1757,22 @@
 .ranked-standings tbody tr:nth-child(odd) { background:#14372a; }
 .ranking-support > div { margin-block:8px; }
 .ranking-support dd { margin:0; color:var(--muted); font-size:.82rem; }
+
+.home-collections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-block: 12px; }
+.home-collections a, .home-highlight {
+ display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px;
+ border-radius: var(--radius-card); background: var(--surface); color: var(--text);
+ font-size: 14px; font-weight: 650; text-decoration: none;
+}
+.home-collections svg, .home-highlight svg { flex: none; color: var(--brass); }
+.home-collections svg:last-child, .home-highlight svg:last-child { margin-left: auto; }
+.home-collections a:hover, .home-highlight:hover { background: var(--felt); }
+.home-highlight { margin-block: 12px; padding: 12px; }
+.home-highlight small { display: block; margin-top: 2px; color: var(--muted); font-weight: 400; }
+.personal-home .section-title a { display: inline-flex; min-height: 44px; align-items: center; }
+.personal-home .night-result-card { padding: 12px; }
+.personal-home .night-scorelines { margin-block: 4px 8px; }
+.personal-home .night-scorelines span { font-size: 30px; }
+.home-first-match { padding: 14px; border-radius: var(--radius-card); background: var(--surface); }
+.home-first-match h2 { margin: 0 0 4px; color: var(--text); font-size: 16px; }
+.home-first-match p { margin: 0; }
