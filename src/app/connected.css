@@ -1865,10 +1865,7 @@
 .invite-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .lobby-dialog .invite-actions .button { flex:1 1 auto; width:auto; min-height:44px; }
 .lobby-dialog .invite-share img { width:min(100%, 260px); height:auto; justify-self:center; }
-.lobby-invitations .lobby-roster li { flex-wrap:wrap; }
-.lobby-invitations .invite-request-actions { display:flex; gap:8px; }
-.lobby-invitations .invite-request-actions .button { width:auto; background:var(--brass); color:#171712; padding-inline:12px; }
 .connected-app .modal.scroll-contained-dialog { max-height:calc(100dvh - 24px - env(safe-area-inset-bottom)); overflow-y:auto; overscroll-behavior:contain; }
 .connected-app .match-lobby .lobby-invite-action { width:auto; min-width:78px; min-height:44px; padding-inline:12px; }
-.lobby-open-links summary { min-height:44px; display:list-item; align-content:center; cursor:pointer; }
-.connected-app .lobby-invitations .invite-request-actions .button-secondary { background:var(--felt); color:var(--text); }
+
+.lobby-more-opponents summary { min-height:44px; align-content:center; cursor:pointer; }

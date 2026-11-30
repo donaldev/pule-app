@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','match_night_invitations.sql','lobby_invitation_refinement.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
+    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','match_night_invitations.sql','lobby_invitation_refinement.sql','reusable_match_join_links.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
     parser.add_argument('--atomic-replay-release', action='store_true', help='Apply the generated atomic replay release bundle locally')
     parser.add_argument('--port', type=int, default=55439)
     parser.add_argument('--upgrade-foundation', action='store_true', help='Seed original two migrations, then upgrade existing synthetic history')
@@ -45,6 +45,10 @@ def main():
         fixtures_loaded = False
         legacy_r2_snapshot = None
         for index, path in enumerate(sorted((ROOT/'supabase/migrations').glob('*.sql')), start=1):
+            if path.name == '202611300005_reusable_match_join_links.sql' and args.sql_test in (
+                'match_night_invitations.sql', 'lobby_invitation_refinement.sql'
+            ):
+                continue  # Historical checks for the retired approval flow.
             if path.name == '202611040003_automatic_matchups.sql':
                 file(ROOT/'supabase/tests/matchup_binding_fixture.sql')
             # Preserve the 2A checkpoint suite; Stage 1 intentionally replaces its direct-publication contract.
@@ -84,6 +88,43 @@ def main():
             file(ROOT/'supabase/tests/fixtures.sql')
         if args.sql_test:
             file(ROOT/'supabase/tests'/args.sql_test)
+            if args.sql_test == 'reusable_match_join_links.sql':
+                token = sql("set role authenticated; "
+                    "set request.jwt.claim.sub='24000000-0000-0000-0000-000000000001';"
+                    "select app.get_match_join_link((select id from app.match_sessions where status='draft' and group_id is null))").splitlines()[-1]
+                assert len(token) == 64 and all(char in '0123456789abcdef' for char in token)
+
+                def follow_link(account):
+                    response = sql("set role authenticated; "
+                        f"set request.jwt.claim.sub='24000000-0000-0000-0000-{account:012d}';"
+                        f"select app.accept_match_invite('{token}')")
+                    return json.loads(response.splitlines()[-1])['status']
+
+                with ThreadPoolExecutor(max_workers=3) as pool:
+                    statuses = list(pool.map(follow_link, (5, 5, 6)))
+                assert statuses == ['joined'] * 3
+                assert sql("select count(*) from app.session_participants p join app.match_sessions s on s.id=p.session_id "
+                    "where s.group_id is null and s.status='draft'") == '3'
+                sql("select test.ok(true,'concurrent same-account and different-account joins preserve one row per player')")
+                night, revision, breaker = sql("select s.id,s.revision,p.player_id from app.match_sessions s "
+                    "join app.session_participants p on p.session_id=s.id and p.side=1 "
+                    "where s.group_id is null and s.status='draft'").split('|')
+
+                def start_night():
+                    try:
+                        sql("set role authenticated; "
+                            "set request.jwt.claim.sub='24000000-0000-0000-0000-000000000001';"
+                            f"select app.start_match_night(gen_random_uuid(),'{night}',{revision},'{breaker}')")
+                        return 'started'
+                    except subprocess.CalledProcessError as error:
+                        assert 'session_revision_conflict' in error.stderr, error.stderr
+                        return 'stale'
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    start_result = pool.submit(start_night)
+                    join_result = pool.submit(follow_link, 4)
+                    assert (start_result.result(), join_result.result()) in {('started', 'closed'), ('stale', 'joined')}
+                sql("select test.ok(true,'concurrent start and join cannot bypass the roster lock')")
             if args.sql_test == 'lobby_invitation_refinement.sql':
                 def reopen_invite(_):
                     return sql("set role authenticated; "

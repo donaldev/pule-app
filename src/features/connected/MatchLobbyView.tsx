@@ -4,7 +4,7 @@ import { Modal, PageHeading } from '../../components/ui/Primitives'
 import { PuleLoading } from '../../components/ui/PuleLoading'
 import { matchLobbyPath } from '../../app/matchNavigation'
 import { addLobbyGuest, getMatchLobby, listPlayNights, openMatchLobby, saveLobbyChange, type MatchLobby, type PlayNight } from '../../data/remote/matchLobbyService'
-import { CreateMatchInvitations, MatchInviteRequests, useMatchInvitations } from './MatchInvitations'
+import { MatchJoinSharing, useJoinLobbyOverview } from './MatchInvitations'
 import type { ConnectedGame } from './useConnectedGame'
 
 function lobbyError(error: unknown) {
@@ -86,6 +86,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const [savedMessage, setSavedMessage] = useState('')
   const [adding, setAdding] = useState(false)
   const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null)
+  const [addingGuest, setAddingGuest] = useState(false)
   const [addingVenue, setAddingVenue] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [guestName, setGuestName] = useState('')
@@ -109,14 +110,14 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   useEffect(() => { void load() }, [load])
 
   const match = lobby?.match
-  const invitations = useMatchInvitations(game.userId, id, lobby?.can_manage === true)
+  const overview = useJoinLobbyOverview(game.userId, id, lobby?.can_manage === true)
   useEffect(() => {
-    const status = invitations.overview
+    const status = overview
     if (pending || !match || !status) return
     if (status.revision > match.session.revision || status.status !== 'draft') {
       void fetchLobby().catch(failure => setError(lobbyError(failure)))
     }
-  }, [fetchLobby, invitations.overview, match, pending])
+  }, [fetchLobby, overview, match, pending])
 
   const locked = !lobby?.can_manage || pending || loading || game.busy || !game.ready || !!game.intent
   async function save(run: (operation: string, revision: number) => Promise<unknown>, onSaved?: () => void) {
@@ -181,7 +182,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const { participants, session } = match
   const own = game.matchupCatalog?.player_id
   const venueChoices = [...new Set([...(session.venue_name ? [session.venue_name] : []), ...lobby.venues])]
-  const opponents = (invitations.overview?.opponents ?? [])
+  const opponents = (overview?.opponents ?? [])
     .filter(opponent => !participants.some(player => player.player_id === opponent.id))
   const guests = lobby.previous_guests.filter(guest => !participants.some(player => player.player_id === guest.id))
   const ready = participants.length >= 2 && !!session.venue_name && !!session.initial_breaker_id
@@ -200,22 +201,19 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
             aria-label={`Remove ${player.display_name}`} onClick={() => void change({ p_action: 'remove', p_player: player.player_id })}>Remove</button>}
         </li>
       })}</ul>
-      {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => { setSelectedOpponent(null); setAdding(true) }}><Icon name="plus" size={18} /> Add player</button>}
-      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Invite a player or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
+      {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => { setSelectedOpponent(null); setAddingGuest(false); setAdding(true) }}><Icon name="plus" size={18} /> Add player</button>}
+      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Share your join link or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
     </section>
 
-    {lobby.can_manage && <MatchInviteRequests userId={game.userId} matchId={id}
-      overview={invitations.overview} disabled={locked} onChange={() => void invitations.refresh()} />}
     {lobby.can_manage && opponents.length > 0 && <section className="lobby-panel" aria-labelledby="lobby-opponents-title">
       <h2 id="lobby-opponents-title">Recent opponents</h2>
       <ul className="lobby-roster">{opponents.slice(0, 3).map(opponent => <li key={opponent.id}>
         <span className="lobby-initials" aria-hidden="true">{initials(opponent.name)}</span>
         <strong className="lobby-player">{opponent.name}</strong>
-        <button className="button button-secondary lobby-invite-action" disabled={locked} aria-label={`Invite ${opponent.name}`}
-          onClick={() => { setSelectedOpponent(opponent.id); setAdding(true) }}>Invite</button>
+        <button className="button button-secondary lobby-invite-action" disabled={locked} aria-label={`Share with ${opponent.name}`}
+          onClick={() => { setSelectedOpponent(opponent.id); setAddingGuest(false); setAdding(true) }}>Share</button>
       </li>)}</ul>
     </section>}
-    {invitations.error && <p className="annotation" role="status">{invitations.error}</p>}
 
     <section className="lobby-panel lobby-settings" aria-label="Match details">
       <div><label htmlFor="lobby-venue">Venue</label>
@@ -252,26 +250,34 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
 
     {adding && <Modal title="Add player" lockScroll onClose={() => { if (!pending) { setAdding(false); setError('') } }}>
       <div className="connected-form lobby-dialog">
-        <CreateMatchInvitations userId={game.userId} matchId={id} opponents={opponents} selectedOpponent={selectedOpponent}
-          disabled={locked} onChange={() => void invitations.refresh()} />
-        <MatchInviteRequests userId={game.userId} matchId={id} overview={invitations.overview} openLinks
-          disabled={locked} onChange={() => void invitations.refresh()} />
-        {invitations.overview?.invites.some(invite => invite.state === 'requested')
-          && <p className="annotation" role="status">A player is waiting to join. Close this panel to review the request.</p>}
-        {guests.length > 0 && <section aria-label="Saved guests"><h3>Saved guests</h3>
-          <ul className="lobby-roster">{guests.map(guest => <li key={guest.id}>
-            <span className="lobby-player"><strong>{guest.name}</strong><small>{guest.played ? 'Played before' : 'Saved guest'}</small></span>
-            <button className="text-button" aria-label={`Add ${guest.name}`} disabled={locked} onClick={() => void change({
-              p_action: 'previous_guest', p_player: guest.id,
-            }, () => { setAdding(false); void load() })}>Add</button>
+        <MatchJoinSharing userId={game.userId} matchId={id}
+          selectedOpponent={opponents.find(player => player.id === selectedOpponent)?.name} disabled={locked} />
+        {opponents.length > 3 && <details className="lobby-more-opponents">
+          <summary>More opponents</summary>
+          <ul className="lobby-roster">{opponents.slice(3).map(opponent => <li key={opponent.id}>
+            <strong className="lobby-player">{opponent.name}</strong>
+            <button className="button button-secondary lobby-invite-action" disabled={locked}
+              aria-label={`Share with ${opponent.name}`} onClick={() => setSelectedOpponent(opponent.id)}>Share</button>
           </li>)}</ul>
-        </section>}
-        <form onSubmit={addGuest}>
-          <label>Guest name<input required maxLength={100} value={guestName} onChange={event => setGuestName(event.target.value)} /></label>
-          <label>Guest email<input required type="email" maxLength={254} autoComplete="off" value={guestEmail} onChange={event => setGuestEmail(event.target.value)} /></label>
-          <p className="annotation">Use an email that belongs to the guest and isn’t linked to a Pule account.</p>
-          <button className="button" disabled={locked || !guestName.trim() || !guestEmail.trim()}>Add guest</button>
-        </form>
+        </details>}
+        <button className="button button-secondary" aria-expanded={addingGuest} disabled={locked}
+          onClick={() => setAddingGuest(value => !value)}>Add a guest</button>
+        {addingGuest && <>
+          {guests.length > 0 && <section aria-label="Saved guests"><h3>Saved guests</h3>
+            <ul className="lobby-roster">{guests.map(guest => <li key={guest.id}>
+              <span className="lobby-player"><strong>{guest.name}</strong><small>{guest.played ? 'Played before' : 'Saved guest'}</small></span>
+              <button className="text-button" aria-label={`Add ${guest.name}`} disabled={locked} onClick={() => void change({
+                p_action: 'previous_guest', p_player: guest.id,
+              }, () => { setAdding(false); void load() })}>Add</button>
+            </li>)}</ul>
+          </section>}
+          <form onSubmit={addGuest}>
+            <label>Guest name<input required maxLength={100} value={guestName} onChange={event => setGuestName(event.target.value)} /></label>
+            <label>Guest email<input required type="email" maxLength={254} autoComplete="off" value={guestEmail} onChange={event => setGuestEmail(event.target.value)} /></label>
+            <p className="annotation">Use an email that belongs to the guest and isn’t linked to a Pule account.</p>
+            <button className="button" disabled={locked || !guestName.trim() || !guestEmail.trim()}>Add guest</button>
+          </form>
+        </>}
         {error && <p role="alert">{error}</p>}
       </div>
     </Modal>}

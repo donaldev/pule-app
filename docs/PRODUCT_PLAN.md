@@ -349,18 +349,18 @@ Use targeted rule/replay tests, persistence failure injection, sync integration 
 Play Together is the next product milestone, ahead of the proposed Shots-first
 video architecture. Every registered player should be able to organise a
 match without a group prerequisite. The mobile lobby owns roster, venue,
-first breaker, invitations and guests until the roster locks at start.
+first breaker, the join link and guests until the roster locks at start.
 Participant-scoped history, statistics, rivalries and recordings must preserve
 existing sporting identities, historical results and permissions.
 The architecture review recommends match-scoped participation and scoring,
 with groups reserved for optional communities. Revised Phase 2 replaced the
 unpublished group-based migration with a match-scoped foundation that preserves
 legacy access and reuses identity, scoring, recovery and statistics. Phase 3
-adds a persistent pre-match lobby on the same match ID. Phase 4 adds secure
-QR, share and targeted email links into that lobby. Open links need recipient
-acceptance and organiser approval, while targeted invitations need recipient
-acceptance. Email invitations use the organiser’s mail app. Shared live
-match updates remain a later phase.
+adds a persistent pre-match lobby on the same match ID. Phase 4 now uses
+one reusable join link across QR, share, email and copy. Verified players join
+directly. This supersedes targeted invitations and organiser approval. The
+organiser can remove players before the roster locks. Email uses the
+organiser’s mail app. Shared live match updates remain a later phase.
 Participant reads, delegated scoring, audited amendments and consented
 recording access are separate permissions.
 [Product direction, architecture recommendation and rollout plan](PLAY_TOGETHER.md)

@@ -4,7 +4,7 @@
 
 ## Product direction
 
-Every registered player can organise a match night without first joining or creating a group. A mobile-first lobby shows tonight’s roster, venue and first breaker. The organiser can select previous opponents, invite registered or new players by QR code, email or link, and add guests. Invitations require server-side authorisation. Guests can securely claim their history after registering. Starting the night locks the roster. Participants get their own history, statistics, rivalries and authorised recordings without access to unrelated matches.
+Every registered player can organise a match night without first joining or creating a group. A mobile-first lobby shows tonight’s roster, venue and first breaker. The organiser can share one join link with previous opponents or new players by QR, share sheet, mail or copy, and add guests. Joining requires a verified, linked account and server authorisation. Guests can securely claim their history after registering. Starting the night locks the roster. Participants get their own history, statistics, rivalries and authorised recordings without access to unrelated matches.
 
 ## Baseline before Phase 2
 
@@ -36,13 +36,13 @@ Repository references: [onboarding](../supabase/migrations/202611080001_automati
 
 Use a central match-read predicate in RLS, snapshot and history RPCs, stats, replay metadata, shots and signed-URL issuance. Keep uploader controls, source objects, shot editing and scoring mutations behind separate checks. Apply existing membership, import, scoring and replay permissions to legacy records. My Replays can retain its uploader-management semantics while participant replay discovery comes through authorised match history. Existing reads to assess include [session visibility and composite keys](../supabase/migrations/202611030001_foundation.sql), [scoring commands](../supabase/migrations/202611030003_rotating_players.sql) and [personal summaries](../supabase/migrations/202611050004_personal_performance.sql).
 
-### Lobby, invitation and match lifecycle
+### Lobby, join link and match lifecycle
 
-1. A verified player opens a mobile-first draft lobby with organiser, roster, previous opponents, Invite and Add guest, venue, first breaker and Start match night. New players see the same lobby with an empty previous-opponents list. Guests can be entered using the existing claimable identity safeguards. Registered invitees explicitly accept. One phone can organise and score a night with guests.
-2. QR, email and share links carry the same lobby-scoped invitation. Use opaque high-entropy secrets, stored as hashes, with expiry, revocation, scope and either account or verified-email binding. An unbound QR or share link may create a join request requiring organiser approval. It must never itself grant membership. An invitation record tracks issuer, recipient restriction and accepted account/player. Limit issuance and invalid attempts. Keep secrets out of logs and analytics.
-3. Opening the link shows the organiser and only the match details appropriate to the caller and link type, then offers Join. Avoid exposing roster details to unauthenticated or unintended recipients. Preserve a validated same-origin invitation destination through sign-in, sign-up and email verification, including a cross-device confirmation path or clear return to the original link. Reuse the existing OAuth return-path pattern where applicable. Today's allowlist handles `/claim/`, and is not proof that all email flows restore a new lobby route. [Current auth return handling](../src/features/auth/services/authService.ts)
-4. Accept under a transaction that verifies issuer authority, the recipient, invitation status and the open lobby, and records the roster entry only once. Retrying acceptance returns the existing authorised match destination. Successful acceptance opens the lobby immediately. Reopening an accepted invitation resumes the current lobby, live match or completed result for that same authorised participant. For the accepted account, reopening is navigation based on existing access even after the invitation expires. Other callers gain no access. Unaccepted expired, invalid, revoked or closed invitations get a clear status with no new write or private disclosure.
-5. Accept, roster edits and Start share the same lobby row lock or equivalent transaction boundary. Start validates the settled roster, venue, first breaker and scorer, freezes participants, changes status to live and returns the same match on retry. Require unique match/player entries and actor-scoped operation receipts with payload checks. The organiser may cancel an unstarted lobby, which closes pending invitations. A late invitation or approval cannot add anyone after start. Finish the night and start another to change participants. Existing scoring revisions continue to reject stale writes. Completion makes the night's eligible results available in personal history, stats and rivalries, with authorised recordings when published.
+1. A verified player opens or resumes a mobile-first draft with roster, recent opponents, venue, first breaker and guest controls.
+2. Add player opens one reusable lobby-scoped join link. QR, native sharing, email and copying distribute the same credential. Sharing creates no invitation, approval request or recipient record. Keep secrets out of logs and analytics.
+3. A signed-out visitor sees only the organiser, venue and match status. The same-origin join route survives sign-in, registration and same-browser email verification. On another browser, reopen the original link after confirming the account.
+4. **Join match night** immediately adds the verified, linked player to the existing lobby. Retries return the same destination and reuse the same roster entry. Only authorised participants can view the full roster. The organiser can remove a player before start, after which that player cannot rejoin from the link.
+5. Join, roster changes and Start serialize on the match row. Starting or discarding the lobby closes the link to new participants and erases recoverable token entropy. Confirmed participants can still follow the link to their current match state, subject to the usual session permission check. Starting preserves the match ID and locks the roster.
 
 ### Shared live match
 
@@ -54,13 +54,12 @@ Participants on their devices see lobby updates and transition automatically to 
 
 1. **Schema and permissions first.** Agree the match/identity/community split and explicit permissions. Preserve the existing IDs by adding relations and moving new-night references away from mandatory group composite keys with validated match-level constraints. Keep a clear legacy permission branch for existing records and avoid a parallel writable scoring engine. Reconcile history, analytics and replay object access against representative legacy records before enabling independent writes. No bulk relinking, reclassification, recording moves or permission expansion for legacy rows.
 2. **Revise onboarding and deliver the draft lobby.** Replace Phase 2's local group fallback with account-linked provisioning and match-scoped setup. Reuse login, verified claims, venue/rules selection and scoring recovery. Ship organiser/guest play behind a staged rollout after proving that new and existing accounts can start independently without lineage or permission changes.
-3. **Add shared joining and live viewing.** Deliver the single invitation lifecycle and resume deep links, then authorised Realtime snapshots and participant history, insights and media access. Validate two new accounts meeting, regular opponents rematching with separate roster consent, a player organising across different groups, multiplayer scored on one phone, and a guest later claiming multiple nights. Exercise invite forwarding, concurrent accept/start, duplicate retries, unauthorised reads and reconnect. Keep historical and current media contracts intact.
+3. **Add shared joining and live viewing.** Deliver the reusable join link and resume deep links, then authorised Realtime snapshots and participant history, insights and media access. Validate two new accounts meeting, regular opponents rematching with separate roster consent, a player organising across different groups, multiplayer scored on one phone, and a guest later claiming multiple nights. Exercise link forwarding, concurrent join/start, duplicate retries, unauthorised reads and reconnect. Keep historical and current media contracts intact.
 4. **Roll out after parity and access checks.** Verify legacy imports, multiple communities, scoring and recording compatibility before switching defaults. Stage behind a release gate so new writes can be disabled without reverting legitimate new matches. Defer league administration, non-playing organiser UX and venue competitions while keeping the model compatible with them.
 
 ### Approved product decisions
 
-- Targeted invitations need recipient acceptance. Open QR and unrestricted links need recipient acceptance and organiser approval. Before joining, invitees see the organiser display name, venue and match status. Only authorised participants see the full roster.
-- Preserve the destination through authentication and registration. Acceptance and any required approval take the participant directly into the match-night lobby.
+- One reusable join link per open lobby replaces the approval-based design. The verified player explicitly joins and enters the lobby immediately. Before joining they see only organiser, venue and status. The organiser can remove players before starting. Joining grants no other resources or scoring privileges.
 - The organiser is the default scorer and can delegate to an authorised participant. Other participants can follow play with read-only access.
 - The organiser or a separately authorised amendment role may correct completed results. Keep an audit trail and show corrections to participants.
 - Match participation grants access to associated published recordings and shots only where recording consent and privacy controls permit it. It does not grant upload, review, deletion or source-object access.
@@ -129,7 +128,7 @@ resume independent or legacy live matches from Play.
 was applied after confirming no duplicate open independent drafts.
 The public Cloudflare Pages build serves the Phase 3 lobby.
 
-### Phase 4 delivery — Secure match-night invitations
+### Historical Phase 4 delivery — Superseded approval-based invitations
 
 Production serves commit `12c4944` from `https://pule-app.pages.dev/`. The Add
 player panel offers a QR code, native link
@@ -179,7 +178,7 @@ waiting recipient’s transition on two devices. Independent guest claiming,
 full live synchronisation, scorer delegation UI and recording uploads
 remain deferred.
 
-### Production device feedback — Direct lobby and clearer invitations
+### Historical production feedback — Direct lobby and clearer invitations
 
 Physical testing on `12c4944` found an extra setup screen, two outstanding
 entries after opening the QR twice, and background scrolling behind Add player.
@@ -212,3 +211,26 @@ supports open-link reuse, opponent ranking and venue defaults. Physical
 rechecks remain open for repeated QR/share openings, second-phone scanning
 and approval, recent-opponent invitations, direct lobby and active-match
 recovery, and dialog scrolling and position restoration on mobile.
+
+### Simplified join links — Current design
+
+This supersedes targeted invitations, pending invitations, join requests,
+and approval, decline and revocation workflows from `12c4944` and `c84d6f5`.
+Direct lobby access, recent opponents, draft venue defaults and dialog scroll
+locking remain. Recent opponents open the same share controls, and guest
+fields are behind Add a guest. Email opens the organiser’s mail app with
+the join link and no preselected recipient.
+
+[202611300005_reusable_match_join_links.sql](../supabase/migrations/202611300005_reusable_match_join_links.sql)
+adds one private credential per match, produced on demand for the verified
+organiser, and records pre-start removals. Old invitation records are kept
+for compatibility only. An already accepted legacy link can still resume
+the same authorised participant's match. All other legacy links are closed
+and need replacing with the new join link. Cached clients may need to
+refresh after rollout.
+
+Physical checks remain for scanning the same QR from multiple phones,
+sharing and email, actual sign-in or registration and returning to the
+correct lobby, and blocking a removed player on a second device. Full live
+synchronisation, independent guest claims and independent recording uploads
+remain outside this change.
