@@ -458,6 +458,26 @@ metrics. Account for tactical safety play when interpreting shot counts, since
 fewer shots alone do not establish better performance. Preserve the underlying
 shot data so future metrics can be calculated retrospectively.
 
+#### Shots-first video architecture
+
+**Proposed future milestone. Approval is pending.**
+
+Make individual shots the primary viewing experience. Retain the compressed
+full-frame recording as a private master and index detected shots against
+its timestamps. Remove mandatory shortened replay rendering and offer a
+virtual replay that plays saved shot intervals in sequence. Investigate
+on-demand browser export of a stitched MP4 using existing Mediabunny
+capabilities.
+
+Retained footage would support boundary edits, manual addition of missed
+shots and future reanalysis. Keep all existing shortened replays compatible
+with their current media and timestamps.
+
+Open questions include permanent R2 storage, costs, secure access, retention
+and deletion, seek responsiveness, browser export performance and how much
+backend processing time would actually be saved.
+[Technical proposal and open questions](FRAME_REPLAYS.md#shots-first-video-architecture)
+
 ### Synchronized foul tagging
 
 Synchronize recording time with live scoring events and suggest the shot most

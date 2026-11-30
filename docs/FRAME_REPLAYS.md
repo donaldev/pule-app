@@ -524,3 +524,33 @@ segments at 21, 5717 and 15860 ms. It produced four candidates, including
 three high-confidence candidates. No shot crossed a verified splice and the
 MP4 remained byte-identical. Production backfill requires a separate
 operator decision and has not been run.
+
+## Shots-first video architecture
+
+**Proposed future milestone. Approval is pending.**
+
+Retain the compressed full-frame recording as the master video in private
+storage. The backend would detect and index shots against the master's
+timestamps, removing mandatory shortened replay rendering. Individual shots
+would become the primary viewing experience. A virtual replay would play
+saved shot intervals sequentially from the master. Investigate whether the
+existing Mediabunny integration can generate a downloadable stitched MP4
+in the browser on demand.
+
+Keeping the master would make more footage available for boundary edits,
+allow reviewers to add missed shots manually, and support future reanalysis.
+All existing shortened replays would remain compatible and continue using
+their existing media and timeline.
+
+Open questions for a future evaluation:
+
+- Should masters live permanently in private R2? What retention and deletion
+  rules would apply, and what would storage, requests and delivery cost?
+- How would secure, permission-scoped playback, seeking and export access
+  work for retained masters?
+- How responsive and seamless would repeated seeks be during virtual
+  playback on mobile and slower connections?
+- Can browser-side stitched export deliver accurate boundaries and compatible
+  MP4 files within acceptable time and memory limits?
+- How much backend runtime and resource usage would actually be saved once
+  detection and indexing remain but mandatory rendering is removed?
