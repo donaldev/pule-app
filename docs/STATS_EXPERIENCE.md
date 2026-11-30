@@ -122,17 +122,27 @@ Home fetches details for only the latest completed night. The optional My Stats 
 
 Bring the rest of Pule up to the visual standard established by Shots.
 
-- [ ] Consistent premium pool hall aesthetic.
-- [ ] Dark charcoal backgrounds, felt-green surfaces, brass accents and warm ivory typography.
-- [ ] Selective use of walnut.
-- [ ] Fewer horizontal divider lines.
-- [ ] Fewer nested cards and excessive borders.
-- [ ] Consistent typography, spacing, icons, buttons, cards and selection states.
-- [ ] Improved information density.
-- [ ] Consistent navigation and page headers.
-- [ ] Consistent branded loading experiences.
-- [ ] Accessible contrast and touch targets.
-- [ ] Preserve the speed and simplicity of live match scoring.
+- [x] Consistent premium pool hall aesthetic.
+- [x] Dark charcoal backgrounds, felt-green surfaces, brass accents and warm ivory typography.
+- [x] Selective use of walnut.
+- [x] Fewer horizontal divider lines.
+- [x] Fewer nested cards and excessive borders.
+- [x] Consistent typography, spacing, icons, buttons, cards and selection states.
+- [x] Improved information density.
+- [x] Consistent navigation and page headers.
+- [x] Consistent branded loading experiences.
+- [x] Accessible contrast and touch targets.
+- [x] Preserve the speed and simplicity of live match scoring.
 
-- [ ] Rivalries: refine head-to-head and recent-form spacing and align optional details with the shared Stats visual hierarchy.
-- [ ] Leaderboards: check compact column spacing, shared-place legibility and ranking details on narrow screens.
+- [x] Rivalries: refine head-to-head and recent-form spacing and align optional details with the shared Stats visual hierarchy.
+- [x] Leaderboards: use compact place badges, show shared leaders consistently and simplify ranking copy.
+
+Implementation aligns scoreboard typography, live scoring selections, Home result metadata,
+recent form (oldest to newest), standings, and loading indicators across the affected screens.
+Sporting calculations, permissions and the accepted page layouts are preserved.
+
+### Physical-device verification
+
+- [ ] Check live scoring selection contrast, keyboard focus and touch targets.
+- [ ] Check scoreboard readability, recent-form order, and shared leaderboard places on narrow screens.
+- [ ] Check Home group and venue/date labels, and confirm consistent loading and navigation on device.

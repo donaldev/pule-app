@@ -5,13 +5,13 @@ import ts from 'typescript'
 const source = await readFile(new URL('../../src/features/connected/SessionView.tsx', import.meta.url), 'utf8')
 let values = [], cursor = 0
 const React = { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(Infinity) }), Fragment: 'fragment' }
-globalThis.__frameTest = { React, useState(initial) { const index = cursor++; if (!(index in values)) values[index] = typeof initial === 'function' ? initial() : initial; return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value }] } }
+globalThis.__frameTest = { React, Icon: 'svg', useState(initial) { const index = cursor++; if (!(index in values)) values[index] = typeof initial === 'function' ? initial() : initial; return [values[index], value => { values[index] = typeof value === 'function' ? value(values[index]) : value }] } }
 const defaultsSource=await readFile(new URL('../../src/features/connected/frameDefaults.ts',import.meta.url),'utf8')
 const defaultsCode=ts.transpileModule(defaultsSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
 globalThis.__frameTest.frameDefaults=(await import('data:text/javascript;base64,'+Buffer.from(defaultsCode).toString('base64'))).frameDefaults
 const input = source.replace(/^import .*$/gm, '') + '\nexport { FrameEntry, PairSetup }'
 const code = ts.transpileModule(input, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, jsx: ts.JsxEmit.React } }).outputText
-const { FrameEntry, PairSetup } = await import('data:text/javascript;base64,' + Buffer.from('const {React,useState,frameDefaults}=globalThis.__frameTest;\n' + code).toString('base64'))
+const { FrameEntry, PairSetup } = await import('data:text/javascript;base64,' + Buffer.from('const {React,Icon,useState,frameDefaults}=globalThis.__frameTest;\n' + code).toString('base64'))
 function nodes(node) { return node && typeof node === 'object' ? [node, ...node.children.flatMap(nodes)] : [] }
 const find = (tree, predicate) => nodes(tree).find(predicate)
 test('Golden Break selects breaker and Yes; changing winner or No restores Normal', async () => {

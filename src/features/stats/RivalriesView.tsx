@@ -1,4 +1,6 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
+import { Icon } from '../../components/ui/Icon'
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import type { StatsSource } from './statsSource'
 import { displayDate } from '../results/presentation'
 import { NightTrend } from './NightTrend'
@@ -18,7 +20,7 @@ export function RivalriesView({source}:{source:StatsSource}) {
  const [data,setData]=useState<Awaited<ReturnType<StatsSource['personal']>>|null>(null)
  const [loading,setLoading]=useState(true),[error,setError]=useState(false),[retry,setRetry]=useState(0),[selected,setSelected]=useState<{playerId:string;opponentId:string}|null>(null)
  useEffect(()=>{let live=true;source.personal().then(d=>{if(live){setData(d);setError(false)}}).catch(()=>{if(live)setError(true)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[source,retry])
- if(loading)return <p role="status">Loading rivalries…</p>
+ if(loading)return <PuleLoading label="Loading rivalries" />
  if(error)return <section><p role="alert">Your rivalries couldn’t be loaded.</p><button className="button button-secondary" onClick={()=>{setLoading(true);setRetry(n=>n+1)}}>Try again</button></section>
  if(!data?.totals)return <section className="results-empty"><h2>Your rivalries</h2><p>Claim your existing games to see your rivalries.</p><a className="text-button" href="#/account">Account</a></section>
  if(data.nights===null)return <p className="personal-connection">Your rivalry results aren’t available yet.</p>
@@ -31,7 +33,7 @@ export function RivalriesView({source}:{source:StatsSource}) {
  return <div className="my-performance personal-rivalry">
  {opponents.length>1?<label className="rivalry-opponent">Playing against<select aria-label="Playing against" value={opponent.id} onChange={e=>{selectedOpponents.set(own,e.target.value);setSelected({playerId:own,opponentId:e.target.value})}}>{opponents.map((o,i)=><option key={o.id} value={o.id}>{o.name}{opponents.filter(x=>x.name===o.name).length>1?` · Player ${i+1}`:''} · {o.nights} {o.nights===1?'night':'nights'}</option>)}</select></label>:<dl className="rivalry-opponent"><dt>Playing against</dt><dd className="rivalry-opponent-name">{opponent.name}</dd></dl>}
  <section className="rivalry-overview">
-   <h2>Head to head</h2>
+   <h2><Icon name="target" size={19} />Head to head</h2>
    <div className="personal-rivalry-score">
      <div><span>{ownName}</span><strong>{record.wins}</strong></div>
      <span aria-hidden="true">–</span>
@@ -53,20 +55,20 @@ export function RivalriesView({source}:{source:StatsSource}) {
  </section>}
  {record.progress.recent.length > 0 && <section className="rivalry-tile">
    <h2>Recent meetings</h2>
-   <ul className="rivalry-form-strip" aria-label="Recent meetings, newest first">
-     {record.progress.recent.map(night => {
+   <ul className="rivalry-form-strip" aria-label="Recent meetings, oldest to newest">
+     {record.progress.recent.toReversed().map(night => {
        const result = resultFor(night,own)
        return <li key={night.id} className={`form-mark form-${result}`}
          aria-label={`${result === 'W' ? 'Won' : result === 'L' ? 'Lost' : result === 'D' ? 'Draw' : 'Result unavailable'} · ${displayDate(night.date)}`}>{result}</li>
      })}
    </ul>
-   <details><summary>Meeting scores</summary><ul>{record.progress.recent.map(night => <li key={night.id}>
+   <details><summary>Meeting scores</summary><ul>{record.progress.recent.toReversed().map(night => <li key={night.id}>
      {displayDate(night.date)} · {night.participants.find(p=>p.player_id===own)?.frames_won??'—'}–{night.participants.find(p=>p.player_id===opponent.id)?.frames_won??'—'}
    </li>)}</ul></details>
  </section>}
  <details className="rivalry-detail" onToggle={event => setProgressOpen(event.currentTarget.open)}>
- <summary>Rivalry progression</summary>
- {progressOpen && <>{record.progress.sameDay&&<p className="stats-note">Same-day nights are grouped when their order wasn’t recorded.</p>}{record.progress.ordered?<ProgressionBoundary key={`${own}/${opponent.id}`} fallback={<><p className="stats-note">Interactive chart unavailable. Showing summary.</p><NightTrend series={record.progress.series} labels={[ownName,opponent.name]}/></>}><Suspense fallback={<div style={{height:240}} role="status">Loading progression…</div>}><RivalryProgression key={`${own}/${opponent.id}`} nights={pairNights} series={record.progress.series} ownId={own} opponentId={opponent.id} labels={[ownName,opponent.name]}/></Suspense></ProgressionBoundary>:<p className="stats-note">Progress needs clearly dated match results.</p>}</>}
+ <summary>Rivalry over time</summary>
+ {progressOpen && <>{record.progress.sameDay&&<p className="stats-note">Same-day nights are grouped when their order wasn’t recorded.</p>}{record.progress.ordered?<ProgressionBoundary key={`${own}/${opponent.id}`} fallback={<><p className="stats-note">Interactive chart unavailable. Showing summary.</p><NightTrend series={record.progress.series} labels={[ownName,opponent.name]}/></>}><Suspense fallback={<PuleLoading label="Loading rivalry trend" />}><RivalryProgression key={`${own}/${opponent.id}`} nights={pairNights} series={record.progress.series} ownId={own} opponentId={opponent.id} labels={[ownName,opponent.name]}/></Suspense></ProgressionBoundary>:<p className="stats-note">Progress needs clearly dated match results.</p>}</>}
  </details>
  </div>
 }

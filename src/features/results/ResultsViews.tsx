@@ -3,6 +3,7 @@ const RivalriesView = lazy(() => import('../stats/RivalriesView').then(m => ({de
 const MyStatsView = lazy(() => import('../stats/MyStatsView').then(m => ({default:m.MyStatsView})))
 import { createStatsSource } from '../stats/statsSource'
 import { PageHeading } from '../../components/ui/Primitives'
+import { PuleLoading } from '../../components/ui/PuleLoading'
 import { Icon } from '../../components/ui/Icon'
 import type { SessionState } from '../../data/remote/database.types'
 import { countPublishedReplays } from '../../data/remote/replayService'
@@ -48,12 +49,12 @@ export function PersonalHome({ name, game }: { name: string; game: ConnectedGame
       <a href="#/account/shots"><Icon name="target" />My Shots<Icon name="arrow" size={16} /></a>
       <a href="#/account/replays"><Icon name="video" />My Replays<Icon name="arrow" size={16} /></a>
     </nav>
-    {game.groups.length > 0 && <MatchContext game={game} />}
+    {game.groups.length > 0 && <MatchContext game={game} labelText="Match group" />}
     {selected?.state && <section className="home-results">
       <div className="section-title"><h2>Latest result</h2><a href="#/matches">History <Icon name="arrow" /></a></div>
       <NightCard state={selected.state} game={game} />
     </section>}
-    {loading && !selected?.state && <p role="status">Loading latest result…</p>}
+    {loading && !selected?.state && <PuleLoading label="Loading latest result" />}
     {failed && !loading && <p role="alert">The latest result couldn’t be loaded. <button className="text-button" onClick={() => { setResult(null); if (game.error) game.refresh(); else setRetry(value => value + 1) }}>Try again</button></p>}
     {!latestId && !loading && !failed && <section className="home-first-match">
       <h2>{active ? 'Match night in progress' : 'Your first match night'}</h2>
@@ -61,8 +62,8 @@ export function PersonalHome({ name, game }: { name: string; game: ConnectedGame
     </section>}
     {highlight && <a className="home-highlight" href="#/stats/personal">
       <Icon name="trophy" />
-      <span><strong>{Math.round(100 * highlight.wins / decisive)}% of head-to-head nights won</strong>
-        <small>{highlight.wins} of {decisive} decisive nights in this group · {highlight.draws} {highlight.draws === 1 ? 'draw' : 'draws'}</small>
+      <span><strong>{Math.round(100 * highlight.wins / decisive)}% win rate head to head</strong>
+        <small>{highlight.wins} of {decisive} nights with a winner in this group · {highlight.draws} {highlight.draws === 1 ? 'draw' : 'draws'}</small>
       </span>
       <Icon name="arrow" size={18} />
     </a>}
@@ -91,11 +92,12 @@ function useNightResults(game:ConnectedGame, enabled:boolean) {
 function NightCard({state,game,replayCount}:{state:SessionState;game:ConnectedGame;replayCount?:number}){
   const active=state.session.status==='active'
   const pair=state.participants.length===2
+  const venue = game.options?.venues.find(v => v.id === state.session.venue_id)?.display_name
   return <a className={`night-result-card ${pair?'pair-result':''} ${nightOutcome(state)==='Draw'?'draw-result':''}`} href={`#/session/${state.session.id}`} aria-label={`Open match: ${state.participants.map(p=>`${p.display_name} ${state.scores[p.player_id] ?? 'score not recorded'}`).join(' and ')}, ${nightOutcome(state)}, ${displayDate(state.session.occurred_on)}`}>
     <div className="night-result-title"><span className={active?'result-badge active-night':'result-badge'}>{active?'In progress':nightOutcome(state)}</span></div>
     <div className="night-scorelines">{state.participants.map(p=><div key={p.player_id} className={state.session.status==='finalized' && Object.values(state.scores).filter(s=>s===state.scores[p.player_id]).length===1 && state.scores[p.player_id]===Math.max(...Object.values(state.scores).filter((s):s is number=>s!==null)) ? 'result-winner' : ''}><strong>{p.display_name}</strong><span>{state.scores[p.player_id] ?? '—'}</span></div>)}</div>
-    <div className="night-result-meta"><span>{displayDate(state.session.occurred_on)}</span>{replayCount !== undefined && replayCount > 0 && <span className="replay-count" aria-label={`${replayCount} published ${replayCount === 1 ? 'replay' : 'replays'}`}><Icon name="video" size={16} />{replayCount}</span>}</div>
-    <div className="night-result-footer"><span>{game.options?.venues.find(v=>v.id===state.session.venue_id)?.display_name ?? 'Venue not recorded'}</span><span>{active?'Resume match':state.session.record_kind==='result_only'?'View result':'View match'} <Icon name="arrow" /></span></div>
+    <div className="night-result-meta"><span>{[venue, displayDate(state.session.occurred_on)].filter(Boolean).join(' · ')}</span>{replayCount !== undefined && replayCount > 0 && <span className="replay-count" aria-label={`${replayCount} published ${replayCount === 1 ? 'replay' : 'replays'}`}><Icon name="video" size={16} />{replayCount}</span>}</div>
+    <div className="night-result-footer"><span>{active?'Resume match':state.session.record_kind==='result_only'?'View result':'View match'} <Icon name="arrow" /></span></div>
   </a>
 
 }
@@ -145,9 +147,9 @@ export function StandingsView({game,personal=false}:{game:ConnectedGame;personal
     {tab==='personal'?<MyStatsView source={source}/>:tab==='rivalries'?<RivalriesView source={source}/>:<>
     {!game.groups.length ? <section className="personal-connection"><h2>No stats yet</h2><p>Finish a night to start building your record.</p><a className="button" href="#/play">Go to Play</a></section> : <><MatchContext game={game}/>
     <section className="ranked-standings" aria-labelledby="group-standings-title">
-      <h2 id="group-standings-title">{game.groups.find(group => group.id === game.groupId)?.name ?? 'Group standings'}</h2>
-      <p className="stats-note">All time · Completed, approved nights</p>
-      {game.listsLoading&&<p role="status">Loading stats…</p>}
+      <h2 id="group-standings-title"><Icon name="trophy" size={19} />{game.groups.find(group => group.id === game.groupId)?.name ?? 'Group standings'}</h2>
+      <p className="stats-note">All-time standings · Ranked by night wins</p>
+      {game.listsLoading&&<PuleLoading label="Loading standings" />}
       {game.error&&<p role="alert">We couldn’t load stats. <button className="text-button" onClick={game.refresh}>Try again</button></p>}
       {!game.listsLoading&&!game.error&&!rows.length&&<p>The first completed night starts your leaderboard.</p>}
       {!!rows.length && <>
@@ -155,7 +157,7 @@ export function StandingsView({game,personal=false}:{game:ConnectedGame;personal
           <thead><tr><th scope="col">Rank</th><th scope="col">Player</th>
             <th scope="col"><abbr title="Night wins">W</abbr></th><th scope="col"><abbr title="Night losses">L</abbr></th>
             <th scope="col"><abbr title="Night draws">D</abbr></th></tr></thead>
-          <tbody>{rows.map(p=><tr key={p.player_id}><td>{p.rank}</td><th scope="row">{p.display_name}</th>
+          <tbody>{rows.map(p=><tr key={p.player_id}><td><span className="standing-place" data-leader={p.rank === 1 || undefined}>{p.rank}</span></td><th scope="row">{p.display_name}</th>
             <td>{p.wins}</td><td>{p.losses}</td><td>{p.draws}</td></tr>)}</tbody>
         </table>
         <details><summary>Ranking and frame stats</summary>

@@ -1748,7 +1748,7 @@
 .rivalry-comparison meter::-webkit-meter-optimum-value,.rivalry-tile meter::-webkit-meter-optimum-value { background:var(--brass); }
 .rivalry-comparison meter::-moz-meter-bar,.rivalry-tile meter::-moz-meter-bar { background:var(--brass); }
 .rivalry-form-strip { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; padding:0; list-style:none; }
-.rivalry-form-strip .form-mark { min-width:26px; min-height:26px; }
+.rivalry-form-strip .form-mark { width:26px; height:26px; min-width:26px; min-height:26px; border-radius:6px; }
 .stats-page :is(.rivalry-tile,.rivalry-detail,.ranked-standings) summary { min-height:44px; align-content:center; color:var(--brass); cursor:pointer; }
 .ranked-standings table { border-collapse:collapse; width:100%; font-size:.85rem; font-variant-numeric:tabular-nums; }
 .ranked-standings :is(th,td) { text-align:center; padding:7px 3px; overflow-wrap:anywhere; }
@@ -1776,3 +1776,55 @@
 .home-first-match { padding: 14px; border-radius: var(--radius-card); background: var(--surface); }
 .home-first-match h2 { margin: 0 0 4px; color: var(--text); font-size: 16px; }
 .home-first-match p { margin: 0; }
+
+/* Shared sporting presentation across results, live scores and standings. */
+.connected-app {
+ --sport-score-font: var(--font-sans);
+ --sport-score-weight: 800;
+ --sport-score-spacing: -.035em;
+}
+.connected-app :is(.night-scorelines > div > span, .score-side .big-score, .frame-score, .personal-rivalry-score strong) {
+ font-family: var(--sport-score-font); font-weight: var(--sport-score-weight);
+ font-variant-numeric: tabular-nums; letter-spacing: var(--sport-score-spacing);
+}
+.connected-app :is(.night-result-card, .score-table, .frame-player-card),
+.stats-page :is(.rivalry-overview, .rivalry-tile, .ranked-standings) {
+ border-radius: var(--radius-card); box-shadow: none;
+}
+.connected-app .night-result-footer { justify-content: flex-end; border-top: 0; }
+.connected-app .night-result-meta { margin-bottom: 0; }
+.personal-home .results-context small { color: var(--muted); font-weight: 400; margin-inline-end: 8px; }
+.connected-app .night-setup .night-player-picker label.selected { box-shadow: none; }
+.connected-app .night-setup .play-add-player form,
+.my-performance :is(.personal-secondary, .personal-form) { background: var(--surface); }
+.connected-app .gameplay-page .winner-choice:not([aria-pressed=true]) {
+ background: var(--surface); border: 1px solid #7b927f;
+}
+.connected-app .live-page .winner-choice[aria-pressed=true],
+.connected-app .gameplay-page .winner-choice[aria-pressed=true],
+.modal .is-correcting .winner-choice[aria-pressed=true] {
+ background: var(--brass); border: 1px solid var(--brass); color: #211a12; box-shadow: none;
+}
+.connected-app .live-page .pocket-table button[aria-pressed=true] span {
+ background: var(--brass); border: 2px solid var(--brass); box-shadow: none;
+}
+.connected-app .live-page .breaker-marker span { background: var(--surface); border-color: transparent; }
+.connected-app .results-page .results-tabs button:focus-visible,
+.connected-app .live-page .frame-entry button:focus-visible,
+.connected-app .gameplay-page .break-choice button:focus-visible,
+.connected-app .night-player-picker label:has(input:focus-visible) {
+ outline: 2px solid var(--brass); outline-offset: 3px;
+}
+.stats-page :is(.rivalry-overview, .ranked-standings) h2 { display: flex; align-items: center; gap: 8px; }
+.stats-page :is(.rivalry-overview, .ranked-standings) h2 svg { flex: none; color: var(--brass); }
+.rivalry-record-summary { margin-block: 8px 12px; }
+.rivalry-detail { padding-inline: 12px; }
+.standing-place {
+ display: inline-grid; place-items: center; min-width: 26px; min-height: 26px;
+ border-radius: 6px; background: var(--surface); color: var(--text);
+}
+.standing-place[data-leader] { background: var(--brass); color: #211a12; font-weight: 750; }
+.my-performance .recent-strip button.form-mark { min-width:44px; min-height:44px; }
+.connected-app :is(.personal-home, .history-page) .pair-result .night-scorelines > div:first-child::after { color: var(--brass); }
+.connected-app .personal-rivalry-score > span { color: var(--brass); }
+.live-page .clock-toggle { display: inline-grid; place-items: center; }
