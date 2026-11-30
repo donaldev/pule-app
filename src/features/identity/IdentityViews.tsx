@@ -37,7 +37,7 @@ export function AccountPage({ game, email: accountEmail, recovery, updates, sign
   const pending=invites.some(i=>i.group_id===game.groupId && i.player_id===target && !i.accepted && !i.revoked && new Date(i.expires_at)>new Date())
   const name=(id:string)=>game.playerContexts.find(p=>p.group_id===game.groupId&&p.player_id===id)?.display_name??'Player'
   const linkedPlayers = own ? game.playerContexts.filter(p => p.player_id === own) : []
-  const playerName = (linkedPlayers.find(p => p.group_id === game.groupId) ?? linkedPlayers[0])?.display_name.trim()
+  const playerName = (linkedPlayers.find(p => p.group_id === game.groupId) ?? linkedPlayers[0])?.display_name.trim() || game.matchupCatalog?.player_name
   const words = playerName?.split(/\s+/u) ?? []
   const initials = words.filter((_, index) => index === 0 || index === words.length - 1)
     .map(word => Array.from(word)[0]).join('').toLocaleUpperCase()

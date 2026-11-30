@@ -18,7 +18,7 @@ Repository references: [onboarding](../supabase/migrations/202611080001_automati
 
 ## Architectural decision before deployment
 
-**Revise Phase 2 before deployment.** Commit `3617bfc` is a local proof that a verified, linked player can start separately with already selectable opponents. It leaves the group authorization model intact and adds a personal setup mapping and organiser-specific duplicates of canonical roster groups. It still cannot bring two unrelated new accounts together or give an accepted participant a private view of just that night. Keep the onboarding guidance, verified linking, and tested use of existing scoring and recovery. Replace the new setup mapping and roster-group fallback in the release candidate. Do not apply migration `202611300001` as written. Self-initialization already provisions a private origin group on the existing schema. Remove that dependency as part of the new model, leaving existing origin evidence intact.
+**The original Phase 2 is superseded.** Commit `3617bfc` is a local proof that a verified, linked player can start separately with already selectable opponents. It leaves the group authorization model intact and adds a personal setup mapping and organiser-specific duplicates of canonical roster groups. It still cannot bring two unrelated new accounts together or give an accepted participant a private view of just that night. Keep the onboarding guidance, verified linking, and tested use of existing scoring and recovery. Replace the new setup mapping and roster-group fallback in the release candidate. Do not apply the superseded `202611300001_independent_player_onboarding.sql` migration from that commit. Self-initialization already provisions a private origin group on the existing schema. Remove that dependency as part of the new model, leaving existing origin evidence intact.
 
 | Approach | Trade-off |
 | --- | --- |
@@ -57,4 +57,48 @@ Participants on their devices see lobby updates and transition automatically to 
 3. **Add shared joining and live viewing.** Deliver the single invitation lifecycle and resume deep links, then authorised Realtime snapshots and participant history, insights and media access. Validate two new accounts meeting, regular opponents rematching with separate roster consent, a player organising across different groups, multiplayer scored on one phone, and a guest later claiming multiple nights. Exercise invite forwarding, concurrent accept/start, duplicate retries, unauthorised reads and reconnect. Keep historical and current media contracts intact.
 4. **Roll out after parity and access checks.** Verify legacy imports, multiple communities, scoring and recording compatibility before switching defaults. Stage behind a release gate so new writes can be disabled without reverting legitimate new matches. Defer league administration, non-playing organiser UX and venue competitions while keeping the model compatible with them.
 
-**Decisions requiring approval.** Approve the selective refactor and holding the current Phase 2 release. Decide the default for recipient-bound versus organiser-approved open QR links, which details are shown before joining, and whether repeat opponents can use a prior explicit consent. Agree who may delegate scoring or amend completed results, what replay access participants receive by default, and who handles ambiguous guest claims. Confirm how independent venues and rule defaults are provisioned without duplicating community data. The main risks are changing composite key dependencies without breaking legacy scoring or media reads, preserving invitation destinations through cross-device verification, and handling stale views on poor connections.
+### Approved product decisions
+
+- Targeted invitations need recipient acceptance. Open QR and unrestricted links need recipient acceptance and organiser approval. Before joining, invitees see the organiser display name, venue and match status. Only authorised participants see the full roster.
+- Preserve the destination through authentication and registration. Acceptance and any required approval take the participant directly into the match-night lobby.
+- The organiser is the default scorer and can delegate to an authorised participant. Other participants can follow play with read-only access.
+- The organiser or a separately authorised amendment role may correct completed results. Keep an audit trail and show corrections to participants.
+- Match participation grants access to associated published recordings and shots only where recording consent and privacy controls permit it. It does not grant upload, review, deletion or source-object access.
+- Claims require verified ownership or explicit authorisation. Leave ambiguous claims unresolved without merging sporting identities.
+
+### Revised Phase 2 delivery
+
+The local [match-night foundation migration](../supabase/migrations/202611300001_match_night_foundation.sql)
+replaces the unpublished same-version migration from `3617bfc`. Verify that
+the old migration has never been applied before using this release. Existing
+groups, identities, fixture times, recordings and permission branches are
+retained. New verified identities use no setup group. Existing verified
+guest claims and historic links continue to work.
+
+New independent nights use the existing session ID from draft to completion.
+They use a venue name and timezone snapshot, shared verified standard rules,
+explicit roster rows and the existing assigned scorer field. Community
+association can be added separately from permission scope. Start, guest
+creation and scoring use the same database row and revision. The roster
+trigger rejects changes after start. The existing engine handles frame
+scoring, audits, completion and recovery. Read-only participants use the
+same authorised snapshot, while scoring delegation is a match-scoped RPC
+and completed amendments use separate permission. Personal Stats and
+Rivalries can read completed independent results using the existing
+calculations.
+
+The foundation includes private per-frame consent and read gates for replay
+metadata, private objects, calibration and shots. Existing recording
+workflows remain group-backed. Independent upload reservations stay closed
+until consent capture and upload, processing and revocation are wired end
+to end. Existing signed links retain their existing expiry behaviour.
+Group-free guests have a permanent UUID and private email evidence. Their
+new claim authorisation flow is deferred, with ambiguous claims held rather
+than duplicating identities.
+
+The shared lobby and invitations, participant history discovery in the UI,
+delegation and amendment controls, and live synchronisation are deferred.
+Local database coverage simulates a trusted accepted roster entry and
+consent. It does not represent an implemented join or consent workflow.
+Do not release the original Phase 2 or switch production onboarding until
+the intended user-facing entry points and rollout gate are ready.

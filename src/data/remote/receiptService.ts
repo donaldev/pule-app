@@ -33,6 +33,7 @@ export async function reconcileReceipt(intent: Intent, receipt: ReceiptLookup) {
     await actorAuthorization(intent.userId)
     return {id:entity,group_id:receipt.group_id}
   }
+  if (receipt.group_id === null) throw new Error('Group receipt has no group.')
   if(intent.name==='remove_match'){
     const data=await getRemovedMatch(String(intent.args.p_session),intent.userId)
     if(data.id!==entity || data.group_id!==receipt.group_id || data.mode!==intent.args.p_mode)throw new Error('Removal could not be confirmed.')

@@ -294,3 +294,14 @@ test('correction receipts bind new dependent values while legacy payloads stay u
  assert.equal(receiptMatches(next,receipt),true);assert.equal(receiptMatches(old,receipt),false)
  const altered=structuredClone(receipt);altered.command.data.correction_details.potted_on_break=false;assert.equal(receiptMatches(next,altered),false)
 })
+
+test('independent start recovery binds the night, breaker and expected revision', () => {
+  const original = { id: 'start-op', userId: 'organizer', kind: 'scoring', name: 'start_match_night',
+    args: { p_operation: 'start-op', p_session: 'night', p_expected_revision: 3, p_breaker: 'player' } }
+  const command = { action: 'start_independent_match', session_id: 'night', expected_revision: 3, data: { breaker_id: 'player' } }
+  const receipt = { status: 'confirmed_committed', operation_id: 'start-op', actor_id: 'organizer',
+    group_id: null, committed_at: '2026-11-30', command, saved: { kind: 'scoring', session_id: 'night', revision: 4 } }
+  assert.equal(receiptMatches(original, receipt), true)
+  assert.equal(receiptMatches(original, { ...receipt, group_id: 'unrelated-group' }), false)
+  assert.equal(receiptMatches(original, { ...receipt, command: { ...command, data: { breaker_id: 'other' } } }), false)
+})

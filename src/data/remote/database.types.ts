@@ -6,8 +6,8 @@ export type FramePair = [UUID, UUID]
 export type SpecialEvent = 'regular' | 'golden_break' | 'break_and_run' | 'dry_clearance' | 'super_foul'
 export type Pocket = 'TL' | 'TM' | 'TR' | 'BL' | 'BM' | 'BR'
 export interface SessionRow {
-  id: UUID; group_id: UUID; venue_id: UUID; season_id: UUID | null; rule_version_id: UUID
-  status: 'active' | 'finalized' | 'abandoned'; origin: 'native' | 'imported'
+  id: UUID; group_id: UUID | null; venue_id: UUID | null; venue_name?: string | null; season_id: UUID | null; rule_version_id: UUID
+  status: 'draft' | 'active' | 'finalized' | 'abandoned'; origin: 'native' | 'imported'
   record_kind: 'frame_log' | 'result_only'
   result_authority: 'native_frames' | 'approved_historical_reported'
   result_quality: 'approved' | 'disputed' | 'unknown'
@@ -24,7 +24,7 @@ export interface ReplayUploadStatus {
  retain_until?: string | null; attempts?: number | null; failure_code?: string | null
 }
 export interface FrameRecordingState { frame_id: UUID; state: 'uploading' | 'processing' | 'cleanup'; owned: boolean; failed: boolean }
-export interface FrameReplay { frame_id: UUID; group_id: UUID; session_id: UUID; storage_path: string; created_at: string }
+export interface FrameReplay { frame_id: UUID; group_id: UUID | null; session_id: UUID; storage_path: string; created_at: string }
 export interface ReplayShot {
   storage_path: string; candidate_key: string; shot_number: number
   confidence: 'high' | 'possible'; accepted: boolean; revision: number; favourite?: boolean
@@ -53,7 +53,7 @@ export type MyReplay = ReplayMatch & {
 )
 export interface FrameParticipant { player_id: UUID; side: 1 | 2; foul_count: number | null }
 export interface SavedFrame {
-  id: UUID; group_id: UUID; session_id: UUID; frame_number: number
+  id: UUID; group_id: UUID | null; session_id: UUID; frame_number: number
   status: 'running' | 'paused' | 'completed' | 'voided'; origin: 'native' | 'imported'
   winner_id: UUID | null; breaker_id: UUID | null; offender_id: UUID | null
   potted_on_break: boolean | null; black_pocket_code: Pocket | null; special_event: SpecialEvent | null
@@ -63,6 +63,7 @@ export interface SavedFrame {
   participants: FrameParticipant[]
 }
 export interface SessionState {
+  can_score?: boolean
   session: SessionRow
   participants: { player_id: UUID; side: number; display_name: string }[]
   standings: SessionStanding[]
@@ -122,9 +123,8 @@ export interface Database {
       create_group: { Args: { p_operation: UUID; p_name: string; p_timezone: string }; Returns: SetupResult }
       remove_match: {Args:{p_operation:UUID;p_session:UUID;p_expected_revision:number;p_mode:'abandon'|'delete'};Returns:SetupResult}
       get_match_removal: {Args:{p_session:UUID};Returns:SetupResult}
-      prepare_my_play: {Args:Record<never,never>;Returns:SetupResult}
       get_my_player_initialization: {Args:Record<never,never>;Returns:Json}
-      initialize_my_player: {Args:{p_operation:UUID;p_name?:string|null};Returns:SetupResult}
+      initialize_my_player: {Args:{p_operation:UUID;p_name?:string|null};Returns:Omit<SetupResult,'group_id'> & {group_id:UUID|null}}
       get_my_frame_summary: {Args:{p_opponent?:UUID|null};Returns:Json}
       get_my_performance: {Args:Record<never,never>;Returns:Json}
       get_guest_email_claim: {Args:Record<never,never>;Returns:Json}
@@ -135,6 +135,10 @@ export interface Database {
       create_venue: { Args: { p_operation: UUID; p_group: UUID; p_name: string }; Returns: SetupResult }
       adopt_rule_version: { Args: { p_operation: UUID; p_group: UUID; p_label: string; p_confirm_review: boolean }; Returns: SetupResult }
       get_my_memberships: { Args: Record<never, never>; Returns: { group_id: UUID; role: 'viewer' | 'scorer' | 'admin' | 'owner' }[] }
+      create_match_night: { Args: { p_operation: UUID; p_venue: string; p_timezone: string }; Returns: { session_id: UUID } }
+      add_match_guest: { Args: Command<{ p_name: string; p_email: string }>; Returns: { session_id: UUID; player_id: UUID; revision: number } }
+      delegate_match_scoring: { Args: Command<{ p_player: UUID }>; Returns: SessionState }
+      start_match_night: { Args: Command<{ p_breaker: UUID }>; Returns: SessionState }
       start_session: { Args: { p_operation: UUID; p_group: UUID; p_venue: UUID; p_rule_version: UUID; p_players: SessionRoster; p_breaker: UUID; p_season?: UUID | null }; Returns: SessionState }
       start_frame: { Args: Command<{ p_players: FramePair; p_breaker: UUID }>; Returns: SessionState }
       complete_frame: { Args: Command<{ p_frame: UUID; p_winner: UUID; p_p1_fouls: number; p_p2_fouls: number; p_potted_on_break: boolean; p_special: SpecialEvent; p_pocket?: Pocket | null; p_offender?: UUID | null }>; Returns: SessionState }

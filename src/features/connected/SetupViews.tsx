@@ -9,18 +9,14 @@ import { nightSetupDefaults } from './nightSetupDefaults'
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase()
 
 export function PlayWelcome({ game }: { game: ConnectedGame }) {
-  return <section className="narrow-page play-welcome">
-    <PageHeading label="Play" title="Start your own match night" />
-    <p>Add the people you’re playing with and choose a venue.</p>
-    <button className="button" disabled={game.blocked} onClick={() => void game.prepareIndependentPlay()}>
-      {game.busy ? 'Getting ready…' : 'Set up a match'}
-    </button>
-    {game.actionError && <p role="alert" className="connected-error">{game.actionError}</p>}
+  if (game.matchupCatalog?.player_id) return <section className="narrow-page play-welcome">
+    <PageHeading label="Play" title="Your player profile is ready" />
+    <p>Independent match setup will open with the Play Together lobby.</p>
   </section>
+  return <section className="narrow-page play-welcome"><PageHeading label="Play" title="Who’s playing tonight?" /><p>Add the people playing tonight. You can choose a different lineup next time.</p><button className="button" disabled={game.inputBlocked} onClick={() => void game.setup('create_group', { p_name: 'Pool matches', p_timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })}>{game.busy ? 'Getting ready…' : '+ Add players'}</button>{game.actionError&&<p role="alert" className="connected-error">{game.actionError}</p>}</section>
 }
 export function NightSetup({ game }: { game: ConnectedGame }) {
   if (!game.options) return <p role="status">{game.error ? 'We couldn’t load your players and venues. Please refresh.' : 'Loading players…'}</p>
-  if (game.matchupCatalog?.player_id && !game.canScore) return <PlayWelcome game={game} />
   return <NightSetupForm key={game.groupId} game={game} />
 }
 function NightSetupForm({ game }: { game: ConnectedGame }) {
@@ -54,8 +50,6 @@ function NightSetupForm({ game }: { game: ConnectedGame }) {
   const valid = players.length >= 2 && players.every(id => selectable.some(p => p.player_id === id)) && options.venues.some(v => v.id === venue) && options.rules.some(r => r.id === ruleId) && !!firstBreaker
   return <div className="narrow-page connected-form night-setup">{!automatic && game.groups.length > 1 && <MatchContext game={game} />}<PageHeading label="New match" title="Who’s playing?" />
     {!ruleId && !needsResolution && <p className="setup-guidance" role="status">New match nights aren’t available yet. You can still view your history.</p>}
-    {ownPlayer && game.matchupCatalog?.setup_group_id !== game.groupId &&
-      <button className="text-button" disabled={game.blocked} onClick={() => void game.prepareIndependentPlay()}>Set up my own lineup</button>}
     {game.canScore && <section className="play-add-player">
       <button className="button button-secondary" aria-expanded={addingPlayer} onClick={() => setAddingPlayer(v => !v)}>{selectable.length < 2 ? '+ Add your first opponent' : '+ Add player'}</button>
       {addingPlayer && <form onSubmit={async e => {

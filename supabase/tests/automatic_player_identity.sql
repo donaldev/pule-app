@@ -45,7 +45,7 @@ select test.denied($q$select app.initialize_my_player(gen_random_uuid(),'Duplica
 reset role;
 select test.ok(not exists(select 1 from private.player_account_links where user_id='21000000-0000-0000-0000-000000000004'),'guest conflict creates no link');
 select test.ok((select count(*)=3 from private.player_account_links where user_id::text like '21000000%'),'exactly one link per initialized account');
-select test.ok((select display_name='Google Person' from app.group_players where player_id=(select player_id from private.player_account_links where user_id='21000000-0000-0000-0000-000000000001')),'repeat operation does not rename player');
+select test.ok((select independent_display_name='Google Person' from private.players where id=(select player_id from private.player_account_links where user_id='21000000-0000-0000-0000-000000000001')),'repeat operation does not rename player');
 select test.ok((select frames is not distinct from (select jsonb_agg(to_jsonb(f)) from app.frames f) and sessions is not distinct from (select jsonb_agg(to_jsonb(s)) from app.match_sessions s) from test.identity_snapshot),'existing frames and sessions unchanged');
 select test.ok((select (select jsonb_agg(to_jsonb(m)) from app.group_memberships m) @> memberships and (select jsonb_agg(to_jsonb(p)) from app.group_players p) @> profiles from test.identity_snapshot),'original memberships and player names preserved');
 -- Old invitations without a guest-email association must also prevent duplicates.

@@ -1,6 +1,6 @@
 import type { Intent } from './operationCoordinator'
 export type ReceiptLookup = { status: 'not_confirmed' } | {
-  status: 'confirmed_committed'; operation_id: string; actor_id: string; group_id: string
+  status: 'confirmed_committed'; operation_id: string; actor_id: string; group_id: string | null
   command: Record<string, unknown>; committed_at: string
   saved: { kind: 'scoring'; session_id: string; revision: number } | { kind: 'setup'; entity_id: string }
 }
@@ -28,6 +28,7 @@ export function expectedCommand(intent: Intent): Record<string, unknown> {
   }
   switch (intent.name) {
     case 'start_session': data = { group_id: a.p_group, venue_id: a.p_venue, rule_version_id: a.p_rule_version, players: a.p_players, breaker_id: a.p_breaker, season_id: a.p_season ?? null }; break
+    case 'start_match_night': data = { breaker_id: a.p_breaker }; break
     case 'start_frame': data = { players: a.p_players, breaker_id: a.p_breaker }; break
     case 'complete_frame': data = { frame_id: a.p_frame, winner_id: a.p_winner, p1_fouls: a.p_p1_fouls, p2_fouls: a.p_p2_fouls, potted_on_break: a.p_potted_on_break, special_event: a.p_special, black_pocket_code: a.p_pocket ?? null, offender_id: a.p_offender ?? null }; break
     case 'correct_frame': data = { frame_id: a.p_frame, winner_id: a.p_winner, p1_fouls: a.p_p1_fouls, p2_fouls: a.p_p2_fouls, reason: a.p_reason, ...(a.p_details == null ? {} : { correction_details: a.p_details }) }; break
@@ -35,7 +36,7 @@ export function expectedCommand(intent: Intent): Record<string, unknown> {
     case 'finalize_session': data = {}; break
     default: throw new Error('Unsupported command context.')
   }
-  return { action: intent.name, session_id: intent.name === 'start_session' ? null : a.p_session,
+  return { action: intent.name === 'start_match_night' ? 'start_independent_match' : intent.name, session_id: intent.name === 'start_session' ? null : a.p_session,
     expected_revision: intent.name === 'start_session' ? null : a.p_expected_revision, data }
 }
 function canonical(value: unknown): string {
@@ -47,10 +48,12 @@ function canonical(value: unknown): string {
 }
 export function receiptMatches(intent: Intent, receipt: ReceiptLookup): boolean {
   if (receipt.status !== 'confirmed_committed' || receipt.operation_id !== intent.id || intent.args.p_operation !== intent.id
-    || receipt.actor_id !== intent.userId || typeof receipt.group_id !== 'string' || !receipt.group_id || !receipt.committed_at) return false
+    || receipt.actor_id !== intent.userId || (receipt.group_id === null ? intent.kind !== 'scoring' && intent.name !== 'initialize_my_player'
+      : typeof receipt.group_id !== 'string' || !receipt.group_id) || !receipt.committed_at) return false
   try {
     if (canonical(expectedCommand(intent)) !== canonical(receipt.command)) return false
     if (intent.args.p_group && intent.args.p_group !== receipt.group_id) return false
+    if (intent.name === 'start_match_night' && receipt.group_id !== null) return false
     if (intent.kind === 'scoring') {
       return receipt.saved.kind === 'scoring' && !!receipt.saved.session_id && Number.isSafeInteger(receipt.saved.revision) && receipt.saved.revision > 0
         && (intent.name === 'start_session' ? receipt.saved.revision === 1

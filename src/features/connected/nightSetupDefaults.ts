@@ -2,7 +2,7 @@
 export function nightSetupDefaults(
   players: { player_id: string }[], venues: { id: string }[],
   standings: { player_id: string; nights: number }[],
-  sessions: { venue_id: string; occurred_on: string | null }[],
+  sessions: { venue_id: string | null; occurred_on: string | null }[],
 ) {
   const known = new Set(players.map(p => p.player_id))
   const usual = [...standings].filter(p => known.has(p.player_id) && p.nights > 0)

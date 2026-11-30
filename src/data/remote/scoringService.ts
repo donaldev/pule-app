@@ -2,7 +2,7 @@ import { actorAuthorization, getSupabase } from './supabase'
 import type { Database, SessionState } from './database.types'
 
 type Functions = Database['app']['Functions']
-type Mutation = 'start_session' | 'start_frame' | 'complete_frame' | 'correct_frame' | 'finalize_session' | 'set_frame_paused'
+type Mutation = 'start_session' | 'start_match_night' | 'start_frame' | 'complete_frame' | 'correct_frame' | 'finalize_session' | 'set_frame_paused'
 
 export class DatabaseOperationError extends Error {
   readonly code: string
