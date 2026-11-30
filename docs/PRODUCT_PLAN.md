@@ -352,7 +352,11 @@ match without a group prerequisite. The mobile lobby owns roster, venue,
 first breaker, invitations and guests until the roster locks at start.
 Participant-scoped history, statistics, rivalries and recordings must preserve
 existing sporting identities, historical results and permissions.
-[Approved direction, current constraints and phased plan](PLAY_TOGETHER.md)
+The architecture review recommends match-scoped participation and scoring,
+with groups reserved for optional communities. Hold the existing local Phase 2
+release and revise its group-based setup before building the shared lobby.
+Reuse identity, scoring and replay infrastructure and preserve legacy access.
+[Product direction, architecture recommendation and rollout plan](PLAY_TOGETHER.md)
 
 ## 10. Decisions and open questions
 
