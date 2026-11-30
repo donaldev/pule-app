@@ -135,6 +135,7 @@ export interface Database {
       create_venue: { Args: { p_operation: UUID; p_group: UUID; p_name: string }; Returns: SetupResult }
       adopt_rule_version: { Args: { p_operation: UUID; p_group: UUID; p_label: string; p_confirm_review: boolean }; Returns: SetupResult }
       get_my_memberships: { Args: Record<never, never>; Returns: { group_id: UUID; role: 'viewer' | 'scorer' | 'admin' | 'owner' }[] }
+      get_open_match_invite: { Args: { p_session: UUID }; Returns: string }
       create_match_invite: { Args: { p_session: UUID; p_token_hash: string; p_email?: string | null; p_player?: UUID | null }; Returns: UUID }
       preview_match_invite: { Args: { p_token: string }; Returns: Json }
       accept_match_invite: { Args: { p_token: string }; Returns: Json }

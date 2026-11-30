@@ -39,7 +39,7 @@ select test.ok(app.get_my_performance()#>>'{totals,nights}'='1','discarded draft
 select app.create_match_night(gen_random_uuid(),null,'UTC')->>'session_id' as next_lobby \gset
 select test.ok(:'next_lobby'<>:'lobby','a fresh setup gets a new identity only after discard');
 select app.update_match_lobby(gen_random_uuid(),:'next_lobby',1,'previous_guest',:'unplayed');
-select test.denied(format('select app.start_match_night(gen_random_uuid(),%L,2,%L)',:'next_lobby',:'organizer'),'23514','start requires a venue');
+select test.ok(app.get_match_lobby_options(:'next_lobby')#>>'{match,session,venue_name}'='Local hall','next draft defaults to the last authorised venue');
 select app.update_match_lobby(gen_random_uuid(),:'next_lobby',2,'venue',null,'Return hall');
 select app.update_match_lobby(gen_random_uuid(),:'next_lobby',3,'breaker',:'unplayed');
 select test.ok(app.start_match_night(gen_random_uuid(),:'next_lobby',4,:'unplayed')#>>'{session,id}'=:'next_lobby','lobby starts the same match, using the saved venue and breaker');

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { newInvitationToken } from '../../data/remote/identityService'
-import { createMatchInvite, decideMatchInvite, getMatchInvites, type InviteDecision, type InviteOverview } from '../../data/remote/matchInvitationService'
+import { createMatchInvite, decideMatchInvite, getMatchInvites, getOpenMatchInvite, type InviteDecision, type InviteOverview } from '../../data/remote/matchInvitationService'
 
 export function useMatchInvitations(userId: string, matchId: string, enabled: boolean) {
   const [overview, setOverview] = useState<InviteOverview | null>(null)
@@ -33,8 +33,8 @@ export function useMatchInvitations(userId: string, matchId: string, enabled: bo
 type InvitationMethod = 'qr' | 'share' | 'email'
 type InvitationChoice = { method: InvitationMethod; email?: string; player?: string }
 
-export function CreateMatchInvitations({ userId, matchId, opponents, disabled, onChange }: {
-  userId: string; matchId: string; opponents: InviteOverview['opponents']; disabled: boolean; onChange: () => void
+export function CreateMatchInvitations({ userId, matchId, opponents, selectedOpponent, disabled, onChange }: {
+  userId: string; matchId: string; opponents: InviteOverview['opponents']; selectedOpponent: string | null; disabled: boolean; onChange: () => void
 }) {
   const [emailOpen, setEmailOpen] = useState(false)
   const [email, setEmail] = useState('')
@@ -51,10 +51,15 @@ export function CreateMatchInvitations({ userId, matchId, opponents, disabled, o
     setFeedback('')
     setGenerated(null)
     try {
-      const key = JSON.stringify(choice)
-      if (inFlight.current?.choice !== key) inFlight.current = { choice: key, token: await newInvitationToken() }
-      const { token, hash } = inFlight.current.token
-      await createMatchInvite(userId, { p_session: matchId, p_token_hash: hash, p_email: choice.email, p_player: choice.player })
+      let token: string
+      if (choice.email || choice.player) {
+        const key = JSON.stringify(choice)
+        if (inFlight.current?.choice !== key) inFlight.current = { choice: key, token: await newInvitationToken() }
+        token = inFlight.current.token.token
+        await createMatchInvite(userId, { p_session: matchId, p_token_hash: inFlight.current.token.hash, p_email: choice.email, p_player: choice.player })
+      } else {
+        token = await getOpenMatchInvite(userId, matchId)
+      }
       const url = `${window.location.origin}/#/join/${token}`
       setGenerated({ url, email: choice.email })
       onChange()
@@ -78,12 +83,15 @@ export function CreateMatchInvitations({ userId, matchId, opponents, disabled, o
     void create({ method: 'email', email: email.trim().toLowerCase() })
   }
 
+  const selected = opponents.find(opponent => opponent.id === selectedOpponent)
   return <section className="invite-tools" aria-label="Invite players">
-    {opponents.length > 0 && <section>
+    {selected && !generated && <button className="button lobby-invite-action" disabled={disabled || busy}
+      onClick={() => void create({ method: 'share', player: selected.id })}>Create link for {selected.name}</button>}
+    {opponents.some(opponent => opponent.id !== selectedOpponent) && <section>
       <h3>Previous opponents</h3>
-      <ul className="lobby-roster">{opponents.map(opponent => <li key={opponent.id}>
+      <ul className="lobby-roster">{opponents.filter(opponent => opponent.id !== selectedOpponent).map(opponent => <li key={opponent.id}>
         <strong className="lobby-player">{opponent.name}</strong>
-        <button className="text-button" disabled={disabled || busy} aria-label={`Invite ${opponent.name}`}
+        <button className="button button-secondary lobby-invite-action" disabled={disabled || busy} aria-label={`Invite ${opponent.name}`}
           onClick={() => void create({ method: 'share', player: opponent.id })}>Invite</button>
       </li>)}</ul>
     </section>}
@@ -112,19 +120,19 @@ export function CreateMatchInvitations({ userId, matchId, opponents, disabled, o
         }}>Copy link</button>}
       </div>
       {generated.email && <p className="annotation">Send the invitation from your email app.</p>}
-      <p className="annotation">One person can use this link. It expires in 24 hours.</p>
+      <p className="annotation">One person can use this link. Links expire 24 hours after creation.</p>
     </section>}
     {feedback && <p role="status">{feedback}</p>}
     {error && <p role="alert">{error}</p>}
   </section>
 }
 
-export function MatchInviteRequests({ userId, matchId, overview, disabled, onChange }: {
-  userId: string; matchId: string; overview: InviteOverview | null; disabled: boolean; onChange: () => void
+export function MatchInviteRequests({ userId, matchId, overview, disabled, onChange, openLinks = false }: {
+  userId: string; matchId: string; overview: InviteOverview | null; openLinks?: boolean; disabled: boolean; onChange: () => void
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const invites = overview?.invites ?? []
+  const invites = (overview?.invites ?? []).filter(invite => (invite.state === 'issued' && invite.unrestricted) === openLinks)
   if (!invites.length && !error) return null
   async function decide(id: string, decision: InviteDecision) {
     if (busy || disabled) return
@@ -134,17 +142,19 @@ export function MatchInviteRequests({ userId, matchId, overview, disabled, onCha
     catch { setError('Couldn’t update that invitation. Check its status and try again.') }
     finally { onChange(); setBusy(false) }
   }
-  return <section className="lobby-panel lobby-invitations" aria-label="Match invitations">
-    <h2>Invitations</h2>
-    <ul className="lobby-roster">{invites.map(invite => <li key={invite.id}>
-      <span className="lobby-player"><strong>{invite.name ?? 'Open invitation'}</strong>
-        <small>{invite.state === 'requested' ? 'Request to join' : 'Waiting for acceptance'}</small></span>
-      {invite.state === 'requested' ? <div className="invite-request-actions">
-        <button className="button" disabled={busy || disabled} aria-label={`Approve ${invite.name ?? 'request'}`} onClick={() => void decide(invite.id, 'approve')}>Approve</button>
-        <button className="text-button" disabled={busy || disabled} aria-label={`Decline ${invite.name ?? 'request'}`} onClick={() => void decide(invite.id, 'decline')}>Decline</button>
-      </div> : <button className="text-button" disabled={busy || disabled} aria-label={`Revoke ${invite.name ?? 'open invitation'}`}
-        onClick={() => void decide(invite.id, 'revoke')}>Revoke</button>}
-    </li>)}</ul>
-    {error && <p role="alert">{error}</p>}
-  </section>
+  const list = <ul className="lobby-roster">{invites.map(invite => <li key={invite.id}>
+    <span className="lobby-player"><strong>{invite.name ?? 'Open link'}</strong>
+      {!openLinks && <small>{invite.state === 'requested' ? 'Request to join' : 'Invited · awaiting acceptance'}</small>}</span>
+    {invite.state === 'requested' ? <div className="invite-request-actions">
+      <button className="button" disabled={busy || disabled} aria-label={`Approve ${invite.name ?? 'request'}`} onClick={() => void decide(invite.id, 'approve')}>Approve</button>
+      <button className="button button-secondary" disabled={busy || disabled} aria-label={`Decline ${invite.name ?? 'request'}`} onClick={() => void decide(invite.id, 'decline')}>Decline</button>
+    </div> : <button className="text-button" disabled={busy || disabled} aria-label={`Revoke ${invite.name ?? 'open link'}`}
+      onClick={() => void decide(invite.id, 'revoke')}>Revoke</button>}
+  </li>)}</ul>
+  const feedback = error && <p role="alert">{error}</p>
+  return openLinks
+    ? <details className="lobby-open-links"><summary>Manage open links</summary>{list}{feedback}</details>
+    : <section className="lobby-panel lobby-invitations" aria-label="Invitations and join requests">
+      <h2>Invitations and requests</h2>{list}{feedback}
+    </section>
 }

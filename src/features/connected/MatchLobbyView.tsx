@@ -17,49 +17,57 @@ function lobbyError(error: unknown) {
   return 'We couldn’t confirm that change. Check the latest setup before trying again.'
 }
 
-export function PlayNights({ game }: { game: ConnectedGame }) {
-  const [nights, setNights] = useState<PlayNight[] | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  const operation = useRef<string | null>(null)
-  const request = useCallback(async () => {
-    setError('')
-    try { setNights(await listPlayNights(game.userId)) }
-    catch { setError('Saved match nights couldn’t be loaded.') }
-  }, [game.userId])
-  useEffect(() => { void request() }, [request])
-  const draft = nights?.find(night => night.status === 'draft')
-  const independent = nights?.filter(night => night.status === 'active') ?? []
+function ActiveMatchNights({ game }: { game: ConnectedGame }) {
+  const [nights, setNights] = useState<PlayNight[]>([])
+  const userId = game.userId
+  useEffect(() => {
+    let live = true
+    listPlayNights(userId).then(rows => {
+      if (live) setNights(rows.filter(night => night.status === 'active'))
+    }).catch(() => { /* Existing match links remain available in History. */ })
+    return () => { live = false }
+  }, [userId])
   const legacy = game.sessions.filter(night => night.status === 'active')
-  async function open() {
+    .map(night => ({ id: night.id, venue: game.options?.venues.find(v => v.id === night.venue_id)?.display_name }))
+  if (!nights.length && !legacy.length) return null
+  return <section className="lobby-panel">
+    <h2>In progress</h2>
+    {[...nights, ...legacy].map(night => <a key={night.id} className="connected-match-row" href={`#/session/${night.id}`}>
+      <span><strong>Resume match night</strong>{night.venue && <small className="annotation">{night.venue}</small>}</span>
+      <Icon name="arrow" size={18} />
+    </a>)}
+  </section>
+}
+
+export function PlayNights({ game }: { game: ConnectedGame }) {
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const operation = useRef<{ id: string; request?: Promise<string> } | null>(null)
+  const canOpen = game.ready && !game.busy && !game.intent
+  const userId = game.userId
+  useEffect(() => {
+    if (!canOpen) return
+    let live = true
     const origin = window.location.hash
-    setBusy(true)
-    setError('')
-    try {
-      operation.current ??= crypto.randomUUID()
-      const id = await openMatchLobby(game.userId, operation.current)
-      if (window.location.hash === origin) window.location.hash = matchLobbyPath(id)
-    } catch (failure) { setError(lobbyError(failure)) }
-    finally { setBusy(false) }
-  }
+    operation.current ??= { id: crypto.randomUUID() }
+    operation.current.request ??= openMatchLobby(userId, operation.current.id)
+    operation.current.request.then(id => {
+      if (live && window.location.hash === origin) window.location.replace(`#${matchLobbyPath(id)}`)
+    }).catch(failure => {
+      if (live) setError(lobbyError(failure))
+    })
+    return () => { live = false }
+  }, [canOpen, retry, userId])
   return <section className="narrow-page match-lobby">
     <PageHeading label="Play" title="New match night" />
-    {draft ? <a className="button lobby-primary" href={`#${matchLobbyPath(draft.id)}`}>Continue match setup <Icon name="arrow" size={18} /></a>
-      : nights && <button className="button lobby-primary" disabled={busy || !game.ready || !!game.intent || game.busy} onClick={() => void open()}>
-        {busy ? 'Opening match night…' : 'Set up a match night'} <Icon name="arrow" size={18} />
-      </button>}
-    {game.intent && <p className="annotation">An action still needs checking. <a href="#/account">Open save recovery</a></p>}
-    {!nights && !error && <PuleLoading label="Loading match nights" />}
-    {error && <p role="alert">{error} {!nights && <button className="text-button" onClick={() => void request()}>Try again</button>}</p>}
-    {!draft && nights && !independent.length && !legacy.length && <p className="annotation">Add who’s playing, choose a venue and pick the first breaker.</p>}
-    {(independent.length > 0 || legacy.length > 0) && <section className="lobby-panel">
-      <h2>In progress</h2>
-      {[...independent, ...legacy.map(night => ({ id: night.id, venue: game.options?.venues.find(v => v.id === night.venue_id)?.display_name }))].map(night =>
-        <a key={night.id} className="connected-match-row" href={`#/session/${night.id}`}>
-          <span><strong>Resume match night</strong>{night.venue && <small className="annotation">{night.venue}</small>}</span>
-          <Icon name="arrow" size={18} />
-        </a>)}
-    </section>}
+    {game.intent || game.recoveryProblem
+      ? <p className="annotation">An action still needs checking. <a href="#/account">Open save recovery</a></p>
+      : error ? <p role="alert">{error} <button className="text-button" onClick={() => {
+        if (operation.current) operation.current.request = undefined
+        setError('')
+        setRetry(value => value + 1)
+      }}>Try again</button></p> : <PuleLoading label="Opening saved match setup" />}
+    {(error || game.intent || game.recoveryProblem) && <ActiveMatchNights game={game} />}
   </section>
 }
 
@@ -77,6 +85,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const [error, setError] = useState('')
   const [savedMessage, setSavedMessage] = useState('')
   const [adding, setAdding] = useState(false)
+  const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null)
   const [addingVenue, setAddingVenue] = useState(false)
   const [canceling, setCanceling] = useState(false)
   const [guestName, setGuestName] = useState('')
@@ -165,13 +174,15 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
     {loading ? <PuleLoading label="Loading saved match setup" /> : <>
       <p role="alert">{error}</p>
       <button className="button button-secondary" onClick={() => void load()}>Try again</button>
-      <a className="back-link" href="#/play">Back to Play</a>
+      <a className="back-link" href="#/home">Back to Home</a>
     </>}
   </section>
 
   const { participants, session } = match
   const own = game.matchupCatalog?.player_id
   const venueChoices = [...new Set([...(session.venue_name ? [session.venue_name] : []), ...lobby.venues])]
+  const opponents = (invitations.overview?.opponents ?? [])
+    .filter(opponent => !participants.some(player => player.player_id === opponent.id))
   const guests = lobby.previous_guests.filter(guest => !participants.some(player => player.player_id === guest.id))
   const ready = participants.length >= 2 && !!session.venue_name && !!session.initial_breaker_id
   return <section className="narrow-page match-lobby">
@@ -189,12 +200,21 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
             aria-label={`Remove ${player.display_name}`} onClick={() => void change({ p_action: 'remove', p_player: player.player_id })}>Remove</button>}
         </li>
       })}</ul>
-      {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => setAdding(true)}><Icon name="plus" size={18} /> Add player</button>}
+      {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => { setSelectedOpponent(null); setAdding(true) }}><Icon name="plus" size={18} /> Add player</button>}
       {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Invite a player or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
     </section>
 
     {lobby.can_manage && <MatchInviteRequests userId={game.userId} matchId={id}
       overview={invitations.overview} disabled={locked} onChange={() => void invitations.refresh()} />}
+    {lobby.can_manage && opponents.length > 0 && <section className="lobby-panel" aria-labelledby="lobby-opponents-title">
+      <h2 id="lobby-opponents-title">Recent opponents</h2>
+      <ul className="lobby-roster">{opponents.slice(0, 3).map(opponent => <li key={opponent.id}>
+        <span className="lobby-initials" aria-hidden="true">{initials(opponent.name)}</span>
+        <strong className="lobby-player">{opponent.name}</strong>
+        <button className="button button-secondary lobby-invite-action" disabled={locked} aria-label={`Invite ${opponent.name}`}
+          onClick={() => { setSelectedOpponent(opponent.id); setAdding(true) }}>Invite</button>
+      </li>)}</ul>
+    </section>}
     {invitations.error && <p className="annotation" role="status">{invitations.error}</p>}
 
     <section className="lobby-panel lobby-settings" aria-label="Match details">
@@ -224,13 +244,17 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
     <p className="sr-only" role="status">{pending ? 'Saving match setup' : savedMessage}</p>
     {game.intent && <p className="annotation"><a href="#/account">Check your saved action in Account</a></p>}
     <div className="lobby-footer">
-      <a className="back-link" href="#/play">Back to Play</a>
+      <a className="back-link" href="#/home">Back to Home</a>
       {lobby.can_manage && <button className="text-button" disabled={locked} onClick={() => setCanceling(true)}>Discard draft</button>}
     </div>
 
-    {adding && <Modal title="Add player" onClose={() => { if (!pending) { setAdding(false); setError('') } }}>
+    <ActiveMatchNights game={game} />
+
+    {adding && <Modal title="Add player" lockScroll onClose={() => { if (!pending) { setAdding(false); setError('') } }}>
       <div className="connected-form lobby-dialog">
-        <CreateMatchInvitations userId={game.userId} matchId={id} opponents={invitations.overview?.opponents ?? []}
+        <CreateMatchInvitations userId={game.userId} matchId={id} opponents={opponents} selectedOpponent={selectedOpponent}
+          disabled={locked} onChange={() => void invitations.refresh()} />
+        <MatchInviteRequests userId={game.userId} matchId={id} overview={invitations.overview} openLinks
           disabled={locked} onChange={() => void invitations.refresh()} />
         {invitations.overview?.invites.some(invite => invite.state === 'requested')
           && <p className="annotation" role="status">A player is waiting to join. Close this panel to review the request.</p>}
@@ -265,7 +289,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
       <div className="lobby-dialog"><p>This removes the draft from Play. No result will be recorded.</p>
       <div className="connected-actions">
         <button className="button button-secondary" disabled={pending} onClick={() => setCanceling(false)}>Keep draft</button>
-        <button className="button" disabled={locked} onClick={() => void change({ p_action: 'cancel' }, () => { if (window.location.hash === `#${matchLobbyPath(id)}`) window.location.hash = '/play' })}>Discard draft</button>
+        <button className="button" disabled={locked} onClick={() => void change({ p_action: 'cancel' }, () => { if (window.location.hash === `#${matchLobbyPath(id)}`) window.location.hash = '/home' })}>Discard draft</button>
       </div>
       {error && <p role="alert">{error}</p>}</div>
     </Modal>}

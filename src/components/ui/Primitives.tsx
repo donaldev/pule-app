@@ -76,23 +76,34 @@ export function Modal({
   children,
   onClose,
   fullScreen = false,
+  lockScroll = false,
 }: {
   title: string
   children: ReactNode
   onClose: () => void
   fullScreen?: boolean
+  lockScroll?: boolean
 }) {
   const titleId = useId()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
     const opener = document.activeElement
+    const { scrollX, scrollY } = window
+    const route = window.location.hash
+    const body = document.body.style
+    const previous = { position: body.position, top: body.top, left: body.left, width: body.width }
     d.showModal()
+    if (lockScroll) Object.assign(body, { position: 'fixed', top: `-${scrollY}px`, left: `-${scrollX}px`, width: '100%' })
     return () => {
       d.close()
+      if (lockScroll) {
+        Object.assign(body, previous)
+        if (route === window.location.hash) window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' })
+      }
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
-  }, [])
+  }, [lockScroll])
   return (
     <dialog
       ref={ref}
@@ -101,7 +112,7 @@ export function Modal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
-      className={fullScreen ? "modal replay-screen" : "modal"}
+      className={fullScreen ? "modal replay-screen" : lockScroll ? "modal scroll-contained-dialog" : "modal"}
     >
       <div className="flex items-center justify-between gap-4">
         <h2 id={titleId}>{title}</h2>

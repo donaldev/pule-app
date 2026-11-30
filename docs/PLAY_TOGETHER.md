@@ -178,3 +178,37 @@ returning to the correct lobby. Also verify organiser approval and the
 waiting recipient’s transition on two devices. Independent guest claiming,
 full live synchronisation, scorer delegation UI and recording uploads
 remain deferred.
+
+### Production device feedback — Direct lobby and clearer invitations
+
+Physical testing on `12c4944` found an extra setup screen, two outstanding
+entries after opening the QR twice, and background scrolling behind Add player.
+
+Play and Start a new match now open the persistent lobby directly. In-progress
+matches remain reachable from the lobby, including when an unfinished scoring
+action needs recovery. New drafts default to the most recent recorded venue
+from authorised completed play. Existing drafts keep their saved choices, and
+first-time players still choose a venue.
+
+The lobby suggests up to three registered opponents. Suggestions prioritise
+matches played together in the last 90 days and exclude confirmed players.
+More suggestions remain in Add player. Every registered opponent still needs
+to accept their invitation.
+
+QR and Share use one unclaimed, unexpired open link for the same draft,
+including across devices. Only the verified organiser can retrieve it.
+Acceptance still uses the token hash and requires approval. The migration
+keeps private entropy for reuse and clears it when the link is claimed or
+revoked. Expired entropy is cleared on the next open. Older links remain
+valid until their original expiry or revocation. The lobby shows join
+requests and targeted invitations. Unused open links can be revoked from
+Add player.
+
+The Add player dialog freezes the background while keeping its own content
+scrollable. Closing it restores the previous page position.
+
+Migration [202611300004_lobby_invitation_refinement.sql](../supabase/migrations/202611300004_lobby_invitation_refinement.sql)
+supports open-link reuse, opponent ranking and venue defaults. Physical
+rechecks remain open for repeated QR/share openings, second-phone scanning
+and approval, recent-opponent invitations, direct lobby and active-match
+recovery, and dialog scrolling and position restoration on mobile.

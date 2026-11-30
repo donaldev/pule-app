@@ -12,7 +12,7 @@ export type InvitationPreview =
 export interface InviteOverview {
   revision: number
   status: 'draft' | 'active' | 'finalized' | 'abandoned'
-  invites: { id: string; state: 'issued' | 'requested'; name: string | null; expires_at: string }[]
+  invites: { id: string; state: 'issued' | 'requested'; name: string | null; unrestricted: boolean; expires_at: string }[]
   opponents: { id: string; name: string }[]
 }
 
@@ -40,6 +40,12 @@ export async function previewMatchInvite(token: string, userId?: string) {
 
 export async function acceptMatchInvite(userId: string, token: string) {
   return asPreview(await request(userId, 'accept_match_invite', { p_token: token }))
+}
+
+export async function getOpenMatchInvite(userId: string, matchId: string) {
+  const token = await request(userId, 'get_open_match_invite', { p_session: matchId })
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new Error('Invitation could not be opened.')
+  return token
 }
 
 export async function createMatchInvite(userId: string, args: Functions['create_match_invite']['Args']) {
