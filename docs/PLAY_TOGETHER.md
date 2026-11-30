@@ -131,7 +131,8 @@ The public Cloudflare Pages build serves the Phase 3 lobby.
 
 ### Phase 4 delivery — Secure match-night invitations
 
-Implemented locally. The Add player panel offers a QR code, native link
+Production serves commit `12c4944` from `https://pule-app.pages.dev/`. The Add
+player panel offers a QR code, native link
 sharing with a copy fallback, targeted email links and invitations for
 previous registered opponents derived from authorised history. Existing
 guest choices remain available. QR codes are generated on-device with the
@@ -158,10 +159,22 @@ and OAuth. If confirmation is completed elsewhere, reopen the original
 invitation in the browser where you sign in.
 
 [202611300003_match_night_invitations.sql](../supabase/migrations/202611300003_match_night_invitations.sql)
-is pending. It adds private invitation records and the limited signed-out
-preview. It checks anonymous privileges before committing so that enabling
-the preview cannot expose another app object. The existing anonymous
-Storage fence continues to deny writes. Independent guest claiming, full
-live synchronisation, scorer delegation UI and recording uploads remain
-deferred. Physical QR scanning, native sharing and email-client testing are
-still open.
+was applied in production and the migration ledger is up to date. Cloudflare
+Pages reported a successful deployment. The existing anonymous Storage fence
+continues to deny writes.
+
+A signed-out Chrome smoke check confirmed the live lobby route requires
+sign-in and the live Supabase preview safely rejects an unknown invitation.
+The deployed lobby builds links from the browser origin. With a synthetic
+preview and the provider handoff intercepted, the production client used
+`https://pule-app.pages.dev/` as its OAuth callback and retained the original
+invitation route in same-browser storage. No production match, invitation
+or account was created during the check.
+
+Physical-device acceptance remains open for scanning a QR code on a second
+phone, native share and copy fallback, opening and sending the targeted
+invite in a mail app, and completing actual sign-in or registration and
+returning to the correct lobby. Also verify organiser approval and the
+waiting recipient’s transition on two devices. Independent guest claiming,
+full live synchronisation, scorer delegation UI and recording uploads
+remain deferred.
