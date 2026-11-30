@@ -135,7 +135,10 @@ export interface Database {
       create_venue: { Args: { p_operation: UUID; p_group: UUID; p_name: string }; Returns: SetupResult }
       adopt_rule_version: { Args: { p_operation: UUID; p_group: UUID; p_label: string; p_confirm_review: boolean }; Returns: SetupResult }
       get_my_memberships: { Args: Record<never, never>; Returns: { group_id: UUID; role: 'viewer' | 'scorer' | 'admin' | 'owner' }[] }
-      create_match_night: { Args: { p_operation: UUID; p_venue: string; p_timezone: string }; Returns: { session_id: UUID } }
+      get_my_play_nights: { Args: Record<never,never>; Returns: Json }
+      get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }
+      update_match_lobby: { Args: Command<{ p_action: 'venue' | 'breaker' | 'remove' | 'previous_guest' | 'cancel'; p_player?: UUID | null; p_venue?: string | null }>; Returns: { session_id: UUID; revision: number } }
+      create_match_night: { Args: { p_operation: UUID; p_venue: string | null; p_timezone: string }; Returns: { session_id: UUID } }
       add_match_guest: { Args: Command<{ p_name: string; p_email: string }>; Returns: { session_id: UUID; player_id: UUID; revision: number } }
       delegate_match_scoring: { Args: Command<{ p_player: UUID }>; Returns: SessionState }
       start_match_night: { Args: Command<{ p_breaker: UUID }>; Returns: SessionState }

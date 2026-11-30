@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import ts from 'typescript'
 const source=await readFile(new URL('../../src/app/matchNavigation.ts',import.meta.url),'utf8')
 const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText
-const {matchSessionId,nextMatchLocation,historyReturnPath,activeNavigation}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+const {matchSessionId,matchLobbyId,matchLobbyPath,nextMatchLocation,historyReturnPath,activeNavigation}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
 const session='/session/11111111-1111-1111-1111-111111111111'
 test('History entry retains personal/group origin while loading and after completion',()=>{
  for(const route of ['/matches','/matches/personal','/matches/group']){
@@ -26,4 +26,13 @@ test('direct completed links default to History, unchanged session URLs remain c
  assert.equal(historyReturnPath('/account'),'/matches');assert.equal(historyReturnPath('https://example.com'),'/matches')
  assert.equal(matchSessionId(session),'11111111-1111-1111-1111-111111111111');assert.equal(matchSessionId('/session/bad'),'')
  assert.equal(activeNavigation('/stats/personal'),'/stats');assert.equal(activeNavigation('/standings'),'/stats')
+})
+
+test('persistent lobby routes stay under Play without loading a live session', () => {
+ const id='554f9270-ac02-44fc-ab3d-8ba6cfea0cbb'
+ const route=matchLobbyPath(id)
+ assert.equal(matchLobbyId(route),id)
+ assert.equal(activeNavigation(route),'/play')
+ assert.equal(matchSessionId(route),'')
+ assert.equal(matchLobbyId(route+'/unexpected'),'')
 })

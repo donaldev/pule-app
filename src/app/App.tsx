@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { activeNavigation, historyReturnPath, matchSessionId, nextMatchLocation } from './matchNavigation'
+import { activeNavigation, historyReturnPath, matchLobbyId, matchSessionId, nextMatchLocation } from './matchNavigation'
 import { AppUpdateStatus } from '../pwa/AppUpdateStatus'
 import { PuleLoading } from '../components/ui/PuleLoading'
 import { Icon, type IconName } from '../components/ui/Icon'
@@ -12,6 +12,8 @@ import { AuthScreen } from '../features/auth/components/AuthScreen'
 import { initializeAuth, onAuthStateChange, signOut } from '../features/auth/services/authService'
 import { errorMessage, useConnectedGame, type ConnectedGame } from '../features/connected/useConnectedGame'
 import { PlayWelcome, NightSetup } from '../features/connected/SetupViews'
+const PlayNights = lazy(() => import('../features/connected/MatchLobbyView').then(m => ({ default: m.PlayNights })))
+const MatchLobbyView = lazy(() => import('../features/connected/MatchLobbyView').then(m => ({ default: m.MatchLobbyView })))
 import { PlayerInitialization } from '../features/identity/PlayerInitialization'
 import { SessionView } from '../features/connected/SessionView'
 const MyShots = lazy(() => import('../features/replays/MyShots').then(m => ({ default: m.MyShots })))
@@ -81,6 +83,7 @@ function LaunchReady({ onReady }: { onReady: () => void }) {
 function ConnectedApp({ session }: { session: Session }) {
   const {route,origin} = useRoute()
   const sessionId = matchSessionId(route)
+  const lobbyId = matchLobbyId(route)
   const game = useConnectedGame(session.user.id, sessionId)
   const main = useRef<HTMLElement>(null)
   const [launched, setLaunched] = useState(false)
@@ -124,6 +127,8 @@ function ConnectedApp({ session }: { session: Session }) {
             recovery={(game.recoveryProblem || game.intent) ? <details className="recovery-details"><summary>Local save recovery</summary>{game.recoveryProblem?<RecoveryStoragePanel game={game}/>:<><p>Your original saved request is retained.</p><button className="text-button" disabled={game.busy} onClick={()=>void game.checkSaved()}>Check saved status</button>{game.lookupNotice&&<p role="status">{game.lookupNotice}</p>}{game.intent?.name==='remove_match'&&<button className="text-button" disabled={game.busy} onClick={()=>void game.checkRemovedMatch()}>Check whether the match was removed</button>}{game.intent&&['pending','uncertain'].includes(game.intent.status)&&<button className="text-button" disabled={game.busy} onClick={()=>{if(window.confirm('Resend the original saved action? This can change match data if it has not already been saved.'))void game.retry()}}>Resend original action</button>}{game.intent&&['conflict','rejected'].includes(game.intent.status)&&<button className="text-button" disabled={game.busy} onClick={()=>{if(window.confirm('Remove this rejected local request and refresh?'))void game.discardRejected()}}>Clear rejected request</button>}</>}</details> : undefined}
             signOut={<>{accountError && <p role="alert" className="connected-error">{accountError}<button type="button" className="text-button notification-close" aria-label="Close sign-out error" onClick={()=>setAccountError('')}>×</button></p>}<button type="button" className="text-button account-sign-out" disabled={game.busy} onClick={() => void logout()}>Sign out</button></>} />
           : /^\/claim\/[a-f0-9]{64}$/.test(route) ? <ClaimInvitation key={route} game={game} token={route.split('/')[2]} />
+          : lobbyId ? <MatchLobbyView key={lobbyId} id={lobbyId} game={game} />
+          : game.matchupCatalog?.player_id && ['/play','/setup'].includes(route) ? <PlayNights game={game} />
           : (!game.groups.length && !game.error && ['/play','/setup','/group-settings','/new-group'].includes(route)) ? <PlayWelcome game={game} />
           : route === '/home' ? <PersonalHome name={typeof session.user.user_metadata?.display_name === 'string' ? session.user.user_metadata.display_name : typeof session.user.user_metadata?.name === 'string' ? session.user.user_metadata.name : ''} game={game} />
           : live ? <SessionView key={sessionId} game={game} sessionId={sessionId} historyBackTo={historyReturnPath(origin)} />

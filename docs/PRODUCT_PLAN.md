@@ -353,11 +353,12 @@ first breaker, invitations and guests until the roster locks at start.
 Participant-scoped history, statistics, rivalries and recordings must preserve
 existing sporting identities, historical results and permissions.
 The architecture review recommends match-scoped participation and scoring,
-with groups reserved for optional communities. Revised Phase 2 replaces the unpublished group-based onboarding migration
-with a match-scoped foundation. It preserves legacy access and reuses
-identity, scoring, recovery and statistics. The next phase adds the shared
-lobby and secure invitation flow. Open links need recipient acceptance and
-organiser approval, while targeted invitations need recipient acceptance.
+with groups reserved for optional communities. Revised Phase 2 replaced the
+unpublished group-based migration with a match-scoped foundation that preserves
+legacy access and reuses identity, scoring, recovery and statistics. Phase 3
+adds a persistent pre-match lobby on the same match ID. The next phase adds
+secure invitations and shared live updates. Open links need recipient acceptance
+and organiser approval, while targeted invitations need recipient acceptance.
 Participant reads, delegated scoring, audited amendments and consented
 recording access are separate permissions.
 [Product direction, architecture recommendation and rollout plan](PLAY_TOGETHER.md)

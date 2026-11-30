@@ -122,3 +122,16 @@ test('Netlify deployment redirects to its root origin and preserves an invitatio
  const api=await service({signInWithOAuth:async args=>{request=args;return {error:null}}},origin+'/#/claim/'+token,storage)
  await api.signInWithGoogle();assert.equal(request.options.redirectTo,origin+'/');assert.equal(storage.get('pule:auth-return'),'#/claim/'+token)
 })
+test('signup confirmation returns to the same allowlisted match-night lobby', async () => {
+  const route = '#/play/night/554f9270-ac02-44fc-ab3d-8ba6cfea0cbb'
+  const storage = new Map()
+  const signup = await service({ signUp: async () => ({ data: { session: null }, error: null }) }, 'https://pule.example.invalid/' + route, storage)
+  await signup.signUp('lobby@example.invalid', 'synthetic-password')
+  assert.equal(storage.get('pule:auth-return'), route)
+  const callback = await service({
+    exchangeCodeForSession: async () => ({ error: null }),
+    getSession: async () => ({ data: { session: { user: { id: 'lobby-user' } } }, error: null }),
+  }, 'https://pule.example.invalid/?code=synthetic', storage)
+  await callback.initializeAuth()
+  assert.equal(new URL(window.location.href).hash, route)
+})

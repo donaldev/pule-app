@@ -100,5 +100,33 @@ The shared lobby and invitations, participant history discovery in the UI,
 delegation and amendment controls, and live synchronisation are deferred.
 Local database coverage simulates a trusted accepted roster entry and
 consent. It does not represent an implemented join or consent workflow.
-Do not release the original Phase 2 or switch production onboarding until
-the intended user-facing entry points and rollout gate are ready.
+Production applied the revised Phase 2 migration and serves `7b6aad2`.
+The prior migration was absent from the production ledger before deployment,
+and its setup-context table and RPC remain absent.
+
+### Phase 3 delivery — Persistent pre-match lobby
+
+Implemented locally. Play opens or resumes the organiser’s one open draft.
+The lobby URL is `#/play/night/<match-id>` and remains a valid entry after
+start, when it opens the same match's scoring view. Sign-in and same-browser
+confirmation preserve this allowlisted destination. Future invitations can
+land here after their own server-authorised acceptance.
+
+The roster marks the organiser and distinguishes registered players and guests.
+The organiser can create email-backed unclaimed guests, reuse eligible guests
+from authorised history or their own previous drafts, remove players, add or
+reuse a venue, and select the first breaker. A prior match grants no permission
+to add a registered opponent. That requires invitation acceptance in the next
+phase. Independently created guest claims are still deferred.
+
+The match row stores draft settings. Changes use the current revision and
+actor-owned operation receipts. Start uses existing scoring recovery, checks
+venue, roster and breaker under the match lock, and locks the roster. Discarded
+drafts have no sporting result and disappear from Play. The organiser can
+resume independent or legacy live matches from Play.
+
+[202611300002_persistent_match_lobby.sql](../supabase/migrations/202611300002_persistent_match_lobby.sql)
+is pending. Before applying it, check for duplicate open independent drafts
+per organiser. The unique constraint intentionally fails if such data exists.
+Invitations, QR, email delivery, live synchronisation, scorer delegation UI,
+new guest claiming and consented independent uploads remain deferred.

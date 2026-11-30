@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
+    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
     parser.add_argument('--atomic-replay-release', action='store_true', help='Apply the generated atomic replay release bundle locally')
     parser.add_argument('--port', type=int, default=55439)
     parser.add_argument('--upgrade-foundation', action='store_true', help='Seed original two migrations, then upgrade existing synthetic history')
@@ -84,6 +84,16 @@ def main():
             file(ROOT/'supabase/tests/fixtures.sql')
         if args.sql_test:
             file(ROOT/'supabase/tests'/args.sql_test)
+            if args.sql_test == 'persistent_match_lobby.sql':
+                def open_lobby(_):
+                    response = sql("set role authenticated; "
+                        "set request.jwt.claim.sub='21000000-0000-0000-0000-000000000001';"
+                        "select app.create_match_night(gen_random_uuid(),null,'UTC')")
+                    return json.loads(response.splitlines()[-1])['session_id']
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    tabs = list(pool.map(open_lobby, range(2)))
+                assert tabs[0] == tabs[1]
+                sql("select test.ok(true,'concurrent tabs open one persistent draft')")
             if args.sql_test == 'replay_active_quota.sql':
                 def reserve_last_slot(frame_number):
                     try:

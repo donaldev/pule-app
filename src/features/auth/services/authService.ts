@@ -28,12 +28,14 @@ export function onAuthStateChange(callback: (event: AuthChangeEvent, session: Se
 
 /** Auth registration creates no group membership or sporting-identity claim. */
 export async function signUp(email: string, password: string) {
+  saveReturnRoute()
   const { data, error } = await getSupabase().auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + '/' } })
   if (error) throw error
   return data
 }
 
 export async function resendConfirmation(email: string) {
+  saveReturnRoute()
   const { error } = await getSupabase().auth.resend({ type: 'signup', email, options: { emailRedirectTo: window.location.origin + '/' } })
   if (error) throw error
 }
@@ -45,10 +47,11 @@ function authReturnUrl() {
   if(origin.protocol!=='https:' && !['localhost','127.0.0.1','[::1]'].includes(origin.hostname)) throw new Error('Use HTTPS or localhost for secure sign-in.')
   return origin.origin+'/'
 }
+const returnRoutePattern = /^#\/(account|home|play|claim\/[a-f0-9]{64}|play\/night\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/
 function saveReturnRoute() {
   const route=window.location.hash
   try { window.sessionStorage.removeItem(returnKey) } catch { /* No stale return route. */ }
-  if(/^#\/(account|home|play|claim\/[a-f0-9]{64})$/.test(route)) {
+  if(returnRoutePattern.test(route)) {
     try { window.sessionStorage.setItem(returnKey,route) } catch { /* Callback can still finish at Home. */ }
   }
 }
@@ -101,7 +104,7 @@ async function handleConfirmation() {
     try {
       const route=window.sessionStorage.getItem(returnKey)
       window.sessionStorage.removeItem(returnKey)
-      if(route && /^#\/(account|home|play|claim\/[a-f0-9]{64})$/.test(route)) window.history.replaceState(null,'',url.pathname+url.search+route)
+      if(route && returnRoutePattern.test(route)) window.history.replaceState(null,'',url.pathname+url.search+route)
     } catch { /* Storage unavailable: no unsafe redirect fallback. */ }
   }
 }
