@@ -2,7 +2,7 @@ import { getRemovedMatch, lookupOperationReceipt, reconcileReceipt } from '../..
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Database, SessionState, SetupResult, Standing } from '../../data/remote/database.types'
 import { getSessionState, getSetupOptions, listPlayerContexts, getStandings, listGroups, listSessions, saveScoringCommand } from '../../data/remote/scoringService'
-import { getMyMemberships, getMyMatchups, saveSetupCommand } from '../../data/remote/setupService'
+import { getMyMemberships, getMyMatchups, prepareMyPlay, saveSetupCommand } from '../../data/remote/setupService'
 import { OperationCoordinator, type Intent } from '../../data/local/operationCoordinator'
 import { intentStore } from '../../data/local/intentStore'
 import { RecoveryStorageError } from '../../data/local/intentValidation'
@@ -14,6 +14,7 @@ export type ScoringName = 'start_session' | 'start_frame' | 'complete_frame' | '
 export type SetupName = 'initialize_my_player' | 'remove_match' | 'claim_guest_email' | 'create_group' | 'create_guest_with_email' | 'create_guest' | 'create_venue' | 'resolve_matchup' | 'create_player_invitation' | 'accept_player_invitation' | 'revoke_player_invitation'
 export function errorMessage(error: unknown) {
   if(error instanceof Error) {
+    if(error.message.includes('verified_email_required'))return 'Confirm your email before setting up independent play.'
     if(error.message.includes('match_removal_requires_owner_or_admin'))return 'Only a match owner or admin can remove this match.'
     if(error.message.includes('match_status_changed'))return 'This match has changed. Refresh before removing it.'
     if(error.message.includes('match_permanently_removed') || error.message.includes('match_unavailable'))return 'This match is no longer available. Refresh your matches.'
@@ -200,6 +201,10 @@ export function useConnectedGame(userId: string, sessionId: string) {
     ready, busy, intent, error, notice, lookupNotice, checkingSaved, checkSaved, scoring, setup, refresh, recoveryProblem, retryRecovery, dismissNotifications, checkRemovedMatch, actionError,
     inputBlocked: busy || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),
     blocked: !ready || busy || !!intent || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),
+    prepareIndependentPlay() {
+      if (!ready || busy || coordinator.busy || coordinator.current || recoveryProblem || sessionId) return
+      return perform(() => prepareMyPlay(userId))
+    },
     canScore: ['owner', 'admin', 'scorer'].includes(role ?? ''),
     canAdmin: ['owner', 'admin'].includes(role ?? ''),
     selectGroup(id: string, goToPlay = true) { if (busy || sessionId || !groups.some(g => g.id === id)) return; setGroupId(id); setOptions(null); setSessions([]); setStandings([]); setListsLoading(true); if (goToPlay) window.location.hash = '/play' },

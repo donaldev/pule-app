@@ -147,7 +147,7 @@ export function StandingsView({game,personal=false}:{game:ConnectedGame;personal
     {tab==='personal'?<MyStatsView source={source}/>:tab==='rivalries'?<RivalriesView source={source}/>:<>
     {!game.groups.length ? <section className="personal-connection"><h2>No stats yet</h2><p>Finish a night to start building your record.</p><a className="button" href="#/play">Go to Play</a></section> : <><MatchContext game={game}/>
     <section className="ranked-standings" aria-labelledby="group-standings-title">
-      <h2 id="group-standings-title"><Icon name="trophy" size={19} />{game.groups.find(group => group.id === game.groupId)?.name ?? 'Group standings'}</h2>
+      <h2 id="group-standings-title"><Icon name="trophy" size={19} />{(game.groupId === game.matchupCatalog?.setup_group_id && game.matchupCatalog?.setup_has_matches === false ? null : game.groups.find(group => group.id === game.groupId)?.name) ?? 'Group standings'}</h2>
       <p className="stats-note">All-time standings · Ranked by night wins</p>
       {game.listsLoading&&<PuleLoading label="Loading standings" />}
       {game.error&&<p role="alert">We couldn’t load stats. <button className="text-button" onClick={game.refresh}>Try again</button></p>}

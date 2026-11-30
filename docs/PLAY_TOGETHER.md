@@ -6,7 +6,7 @@
 
 Every registered player can organise a match night without first joining or creating a group. A mobile-first lobby shows tonight’s roster, venue and first breaker. The organiser can select previous opponents, invite registered or new players by QR code, email or link, and add guests. Invitations require server-side authorisation. Guests can securely claim their history after registering. Starting the night locks the roster. Participants get their own history, statistics, rivalries and authorised recordings without access to unrelated matches.
 
-## Current experience and constraints
+## Baseline before Phase 2
 
 - **First sign-in.** Auth supports email/password and Google. A user with a verified email and no identity conflict gets a durable sporting player UUID, an account link and an automatically created private “Pool matches” group they own. If profile metadata lacks a usable name, Pule prompts for one. An existing identity link is reused. Claim evidence or an outstanding invitation can route the user to claim their existing identity before setup. Home starts empty. Play can add an email-backed guest and select a venue and breaker, but it cannot invite an arbitrary registered player into tonight’s roster.
 - **Sean and Alan.** There is no dependable independent path if Alan is visible only in Donal’s context or is solely a registered player elsewhere. Sean must first have his own linked account, and both player IDs must already be visible to him through contexts he can score in. If an exact Sean–Alan matchup already exists, he must also be authorised to score in it. If he satisfies those prerequisites, he can start without Donal. Otherwise the current flow cannot add Alan or bypass the existing group. Adding a duplicate guest is not a solution. The older identity deployment note records Sean as unlinked at that time, which does not prove his current status.
@@ -22,3 +22,26 @@ Repository references: [onboarding](../supabase/migrations/202611080001_automati
 2. **Lobby invitations and guest claims.** Add a narrowly scoped lobby invitation purpose and accept/revoke commands. Only authorised organisers can issue invites. Use the same short-lived, single-use token flow for QR, links and email delivery, bound to the intended account or a verified recipient email. If a QR is shared without a named recipient, require verified sign-in and organiser approval before joining. Acceptance must recheck scope, expiry, revocation, issuer authority and lobby state transactionally. It grants participation in that lobby only. Rate-limit issuance and avoid exposing account existence, email addresses or match data in unauthorised previews. Keep guest claim evidence private and distinct from lobby acceptance. Reuse the guest’s UUID after a verified, expressly authorised claim. Conflicts or already-linked identities need a reviewed resolution path instead of automatic merges. Launch with the current email-backed guest flow. If email-less guests are added later, define separate claim evidence and approval first.
 3. **Participant history and media.** Extend session visibility only for explicitly eligible linked participants in new Play Together sessions. Preserve the legacy membership and import rules. Add or extend a personal session listing and make the history, detail, Stats and Rivalries readers work with that scope. Apply the exact session check to published replay metadata and signed URL issuance through existing private storage policies. Surface authorised recordings from the match or a participant-scoped replay listing while retaining uploader-only management rules. Partition checks by role and purpose so read access never implies editing scores, reviewing shots, signing unrelated objects or accessing source recordings.
 4. **Compatibility and rollout.** Verify new-account setup, Sean organising with Alan, registered and newly registered invitees, post-match guest claiming, expired or forwarded invitations, concurrent accept/start and retry. Confirm participants can see their own matches and authorised footage, nonparticipants cannot, and legacy groups retain their current permissions. Reconcile existing sporting IDs, match records and totals before rollout. No historical data rewrite or identity remapping is planned.
+
+## Phase 2 delivery — Independent player onboarding
+
+Implemented locally. Existing verified-email setup and invitation claims remain
+the identity entry points. A player with a claimed or other established UUID
+can prepare their own Play setup without a legacy group role. New players reuse
+the setup context created at registration and Play prompts them to add a first
+opponent. Empty setup contexts are omitted from saved match selectors.
+
+An exact roster already in another private group no longer blocks a verified
+linked player on that roster from starting a separate match with opponents they
+already have permission to select. The player gets no membership in the old
+group and existing score and replay permissions remain in force. Existing
+accessible roster contexts continue to work. Players outside the current
+authorised player catalogue still need the later invitation milestone. Lobby,
+QR invites, guest-claim redesign and expanded participant-only access remain
+future work.
+
+Apply [202611300001_independent_player_onboarding.sql](../supabase/migrations/202611300001_independent_player_onboarding.sql)
+before releasing the frontend. It adds a private setup mapping and an
+organiser-scoped roster fallback. Existing player, history and membership rows
+are preserved. The migration has only been applied to a disposable local test
+database.
