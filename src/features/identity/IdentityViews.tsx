@@ -4,46 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { ConnectedGame } from '../connected/useConnectedGame'
 import { authenticationMethods, connectGoogle } from '../auth/services/authService'
 import { getGuestEmailClaim, getMyInvitations, newInvitationToken, previewInvitation, tokenHash, type PlayerInvitation } from '../../data/remote/identityService'
-import { listPlayingPermissions, revokePlayingPermission } from '../../data/remote/matchLobbyService'
 import { playerContextLabel } from '../connected/matchupPresentation'
-
-function PlayingPermissions({ userId }: { userId: string }) {
-  const [permissions, setPermissions] = useState<Awaited<ReturnType<typeof listPlayingPermissions>> | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  async function load() {
-    setError('')
-    setBusy(true)
-    try { setPermissions(await listPlayingPermissions(userId)) }
-    catch { setError('Playing permissions couldn’t be loaded.') }
-    finally { setBusy(false) }
-  }
-  async function revoke(id: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await revokePlayingPermission(userId, id)
-      setPermissions(current => current?.filter(permission => permission.id !== id) ?? null)
-    } catch { setError('That playing permission couldn’t be removed.') }
-    finally { setBusy(false) }
-  }
-  return <details className="account-settings" onToggle={event => {
-    if (event.currentTarget.open && !busy) void load()
-  }}>
-    <summary>Playing permissions</summary>
-    <div className="account-setting-body">
-      <p className="annotation">People you’ve allowed to add you to future match nights.</p>
-      {permissions?.length === 0 && <p className="annotation">No playing permissions granted.</p>}
-      {permissions && permissions.length > 0 && <ul className="lobby-roster">{permissions.map(permission => <li key={permission.id}>
-        <span className="lobby-player">{permission.organiser ?? 'Match organiser'}</span>
-        <button className="text-button" disabled={busy} onClick={() => void revoke(permission.id)}
-          aria-label={`Remove playing permission for ${permission.organiser ?? 'match organiser'}`}>Remove</button>
-      </li>)}</ul>}
-      {busy && <p role="status">Updating playing permissions…</p>}
-      {error && <p role="alert">{error}</p>}
-    </div>
-  </details>
-}
 
 export function AccountPage({ game, email: accountEmail, recovery, updates, signOut }: {
   game: ConnectedGame
@@ -133,7 +94,6 @@ export function AccountPage({ game, email: accountEmail, recovery, updates, sign
           {methods.includes('google')?<p role="status">Google is connected.</p>:<button className="button button-secondary" disabled={game.busy||connecting} onClick={async()=>{setConnecting(true);setError('');try{await connectGoogle()}catch(error){setConnecting(false);setError(error instanceof Error?error.message:'Google could not be connected. Please try again.')}finally{setConnecting(false)}}}>{connecting?'Connecting…':'Connect Google'}</button>}
         </div>
       </details>
-      {own && <PlayingPermissions userId={game.userId} />}
       <details className="account-settings" open={recovery ? true : undefined}>
         <summary>Advanced settings</summary>
         <div className="account-setting-body">

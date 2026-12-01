@@ -359,10 +359,10 @@ legacy access and reuses identity, scoring, recovery and statistics. Phase 3
 adds a persistent pre-match lobby on the same match ID. Phase 4 now uses
 one reusable join link across QR, share, email and copy. Verified players join
 directly. This supersedes targeted invitations and organiser approval. The
-organiser can remove players before the roster locks. An established opponent
-can grant that organiser ongoing permission to add them directly and revoke
-it in Account. Shared history alone grants no permission. Completed independent
-results appear in each participant’s personal history and statistics. Email
+organiser can remove players before the roster locks. An organiser can add a
+registered previous opponent from authorised completed match history. Join
+links remain available for new players. Completed independent results appear
+in each participant’s personal history and statistics. Email
 uses the organiser’s mail app. Shared live match updates remain a later phase.
 Participant reads, delegated scoring, audited amendments and consented
 recording access are separate permissions.

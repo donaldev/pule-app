@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','match_night_invitations.sql','lobby_invitation_refinement.sql','reusable_match_join_links.sql','established_opponent_permissions.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
+    parser.add_argument('--sql-test', choices=['replay_active_quota.sql','replay_lifecycle.sql','replay_cancellation.sql','r2_frame_recordings.sql','frame_replay_processing.sql','frame_replay_uploads.sql','frame_replays.sql','automatic_player_identity.sql','match_night_foundation.sql','persistent_match_lobby.sql','match_night_invitations.sql','lobby_invitation_refinement.sql','reusable_match_join_links.sql','established_opponent_permissions.sql','add_previous_opponents.sql','frame_correction_details.sql', 'guest_email.sql', 'frame_editing.sql', 'match_removal.sql', 'personal_performance.sql', 'frame_performance.sql'], help='Run only the selected focused SQL checks')
     parser.add_argument('--atomic-replay-release', action='store_true', help='Apply the generated atomic replay release bundle locally')
     parser.add_argument('--port', type=int, default=55439)
     parser.add_argument('--upgrade-foundation', action='store_true', help='Seed original two migrations, then upgrade existing synthetic history')
@@ -45,6 +45,8 @@ def main():
         fixtures_loaded = False
         legacy_r2_snapshot = None
         for index, path in enumerate(sorted((ROOT/'supabase/migrations').glob('*.sql')), start=1):
+            if path.name == '202611300007_add_previous_opponents.sql' and args.sql_test == 'established_opponent_permissions.sql':
+                continue  # Historical checks for the retired grant flow.
             if path.name == '202611300005_reusable_match_join_links.sql' and args.sql_test in (
                 'match_night_invitations.sql', 'lobby_invitation_refinement.sql'
             ):

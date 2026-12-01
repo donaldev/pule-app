@@ -25,8 +25,8 @@ export function useJoinLobbyOverview(userId: string, matchId: string, enabled: b
   return overview
 }
 
-export function MatchJoinSharing({ userId, matchId, disabled, selectedOpponent }: {
-  userId: string; matchId: string; disabled: boolean; selectedOpponent?: string | null
+export function MatchJoinSharing({ userId, matchId, disabled }: {
+  userId: string; matchId: string; disabled: boolean
 }) {
   const [url, setUrl] = useState('')
   const [qr, setQr] = useState('')
@@ -71,7 +71,6 @@ export function MatchJoinSharing({ userId, matchId, disabled, selectedOpponent }
   }
   const email = url ? `mailto:?subject=${encodeURIComponent('Join my Pule match night')}&body=${encodeURIComponent(url)}` : ''
   return <section className="invite-tools" aria-label="Share match link">
-    {selectedOpponent && <h3>Share with {selectedOpponent}</h3>}
     <div className="invite-actions">
       <button className="button button-secondary" disabled={!url || disabled} aria-expanded={!!qr} onClick={() => void showQr()}>{qr ? 'Hide QR code' : 'Show QR code'}</button>
       <button className="button button-secondary" disabled={!url || disabled} onClick={share}>Share link</button>

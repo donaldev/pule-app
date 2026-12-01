@@ -141,10 +141,7 @@ export interface Database {
       get_match_join_link: { Args: { p_session: UUID }; Returns: string }
       preview_match_invite: { Args: { p_token: string }; Returns: Json }
       accept_match_invite: { Args: { p_token: string }; Returns: Json }
-      allow_established_opponent: { Args: { p_session: UUID }; Returns: boolean }
       get_my_independent_history: { Args: Record<never, never>; Returns: Json }
-      get_my_playing_permissions: { Args: Record<never, never>; Returns: Json }
-      revoke_playing_permission: { Args: { p_permission: UUID }; Returns: boolean }
       get_join_lobby_overview: { Args: { p_session: UUID }; Returns: Json }
       get_my_play_nights: { Args: Record<never,never>; Returns: Json }
       get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }
