@@ -11,14 +11,14 @@ const headingSource=(await readFile(new URL('../../src/components/ui/DisclosureH
 const headingCode=ts.transpileModule('const {React}=globalThis.__removalUi;'+headingSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
 globalThis.__removalUi.MatchDisclosureHeading=(await import('data:text/javascript;base64,'+Buffer.from(headingCode).toString('base64'))).DisclosureHeading
 const source=(await readFile(new URL('../../src/features/connected/SessionView.tsx',import.meta.url),'utf8')).replace(/^import .*$/gm,'')
-const code=ts.transpileModule('const {React,Modal,useState,useEffect,useRef,PageHeading,Eyebrow,displayDate,MatchDisclosureHeading}=globalThis.__removalUi;const MatchMomentumSection=()=>null;const TonightsForm=()=>null;const FrameReplays=({children})=>children[0](()=>null);\n'+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
+const code=ts.transpileModule('const {React,Modal,useState,useEffect,useRef,PageHeading,Eyebrow,displayDate,MatchDisclosureHeading}=globalThis.__removalUi;const useMatchCameraController=()=>({label:"Disconnected"});const MatchMomentumSection=()=>null;const TonightsForm=()=>null;const FrameReplays=({children})=>children[0](()=>null);\n'+source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022,jsx:ts.JsxEmit.React}}).outputText
 const {SessionView}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
 const nodes=n=>n&&typeof n==='object'?[n,...n.children.flatMap(nodes)]:[]
 const find=(tree,fn)=>nodes(tree).find(fn)
 function fixture(status='active') {
  values=[]
  const calls=[]
- const game={canAdmin:true,canScore:true,busy:false,inputBlocked:true,error:'',actionError:'',options:{venues:[{id:'venue',display_name:'Test hall'}]},state:{session:{id:'night',status,revision:7,venue_id:'venue',occurred_on:'2026-11-05'},participants:[{player_id:'a',display_name:'Alpha'},{player_id:'b',display_name:'Beta'}],frames:[],scores:{a:0,b:0},standings:[],corrections:[]},setup:async(name,args)=>{calls.push({name,args});return true}}
+ const game={canAdmin:true,canAbandon:true,canScore:true,busy:false,inputBlocked:true,error:'',actionError:'',options:{venues:[{id:'venue',display_name:'Test hall'}]},state:{session:{id:'night',status,revision:7,venue_id:'venue',occurred_on:'2026-11-05'},participants:[{player_id:'a',display_name:'Alpha'},{player_id:'b',display_name:'Beta'}],frames:[],scores:{a:0,b:0},standings:[],corrections:[]},setup:async(name,args)=>{calls.push({name,args});return true}}
  const render=()=>{cursor=0;return SessionView({game,sessionId:'night'})}
  return {game,calls,render}
 }
@@ -30,7 +30,7 @@ test('Abandon and Delete open confirmation during background refresh; cancel sen
  const modal=find(tree,n=>n.type===Modal);assert.equal(modal.props.title,status==='active'?'Abandon match?':'Delete match?')
  assert.equal(calls.length,0);find(modal,n=>n.children.includes('Keep match')).props.onClick()
  assert.equal(find(render(),n=>n.type===Modal),undefined)
- game.canAdmin=false;assert.equal(find(render(),n=>n.props.className?.includes('remove-match')),undefined)
+ game.canAdmin=false;game.canAbandon=false;assert.equal(find(render(),n=>n.props.className?.includes('remove-match')),undefined)
  }
 })
 test('confirmation calls remove_match exactly, keeps failure local, and closes only on success',async()=>{

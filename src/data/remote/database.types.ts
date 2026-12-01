@@ -62,8 +62,12 @@ export interface SavedFrame {
   detail_eligible: boolean; quality_flags: Json; revision: number; source_record_id: UUID | null
   participants: FrameParticipant[]
 }
+export type MatchCameraState = 'ready' | 'recording' | 'saving' | 'unavailable'
+export type MatchCameraStatus = { state: MatchCameraState; device_id: string; frame_id: string | null } | { state: 'disconnected' }
+export type MatchCameraHeartbeat = { state: 'connected'; frame_id: string | null } | { state: 'occupied' } | { state: 'closed' }
 export interface SessionState {
   can_score?: boolean
+  can_set_up_camera?: boolean
   can_abandon?: boolean
   session: SessionRow
   participants: { player_id: UUID; side: number; display_name: string }[]
@@ -144,6 +148,9 @@ export interface Database {
       accept_match_invite: { Args: { p_token: string }; Returns: Json }
       get_my_independent_history: { Args: Record<never, never>; Returns: Json }
       get_join_lobby_overview: { Args: { p_session: UUID }; Returns: Json }
+      get_match_camera: { Args: { p_session: UUID }; Returns: MatchCameraStatus }
+      match_camera_heartbeat: { Args: { p_session: UUID; p_device: UUID; p_state: MatchCameraState; p_frame: UUID | null }; Returns: MatchCameraHeartbeat }
+      request_match_camera_frame: { Args: { p_session: UUID; p_device: UUID; p_frame: UUID }; Returns: boolean }
       get_my_match_overview: { Args: { p_include_latest: boolean }; Returns: Json }
       get_my_play_nights: { Args: Record<never,never>; Returns: Json }
       get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }

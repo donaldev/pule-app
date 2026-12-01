@@ -1,3 +1,5 @@
+import { MatchCamera } from './MatchCamera'
+import { useMatchCameraController } from './useMatchCameraController'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Eyebrow, Modal, PageHeading } from '../../components/ui/Primitives'
 import type { FramePair, Pocket, SavedFrame, SessionState, SpecialEvent } from '../../data/remote/database.types'
@@ -72,7 +74,7 @@ function FrameEntry({ frame, state, game, correcting, onSaved }: { frame: SavedF
   </fieldset></form>
 }
 
-function PairSetup({ game, state }: { game: ConnectedGame; state: SessionState }) {
+function PairSetup({ game, state, camera }: { game: ConnectedGame; state: SessionState; camera: ReturnType<typeof useMatchCameraController> }) {
   const defaults = frameDefaults(state)
   const fixed = state.participants.length === 2
   const [selectedPair, setPair] = useState<FramePair>(() => defaults.pair)
@@ -81,10 +83,14 @@ function PairSetup({ game, state }: { game: ConnectedGame; state: SessionState }
   const breaker = fixed && defaults.breaker ? defaults.breaker : selectedBreaker
   const name = (id: string) => state.participants.find(p => p.player_id === id)?.display_name ?? 'Unknown player'
   return <form className="connected-form connected-pair-picker" onSubmit={e => {
-    e.preventDefault(); void game.scoring('start_frame', { p_session: state.session.id, p_expected_revision: state.session.revision, p_players: pair, p_breaker: breaker })
+    e.preventDefault()
+    void game.scoring('start_frame', { p_session: state.session.id, p_expected_revision: state.session.revision, p_players: pair, p_breaker: breaker }, saved => {
+      void camera.frameStarted(saved.frames.find(frame => frame.status === 'running'))
+    })
   }}><fieldset disabled={game.inputBlocked || !game.canScore}><legend>{fixed ? 'Next frame' : 'Who’s playing the next frame?'}</legend>
     {fixed ? <div className="next-frame-players"><strong>{name(pair[0])}</strong><span>vs</span><strong>{name(pair[1])}</strong></div> : <div className="connected-two-column">{([0, 1] as const).map(side => <label key={side}>Player {side + 1}<select required value={pair[side]} onChange={e => { const p = [...pair] as FramePair; p[side] = e.target.value; setPair(p); if (!p.includes(breaker)) setBreaker('') }}><option value="">Select a player</option>{state.participants.map(p => <option key={p.player_id} value={p.player_id} disabled={p.player_id === pair[1 - side]}>{p.display_name}</option>)}</select></label>)}</div>}
     {fixed && defaults.breaker ? <p className="next-frame-breaker">{name(breaker)} breaks next</p> : <><p className="annotation">{fixed ? 'Choose the next breaker to continue.' : 'Choose two players and their breaker.'}</p><label>Breaker<select required value={breaker} onChange={e => setBreaker(e.target.value)}><option value="">Choose breaker</option>{pair.filter(Boolean).map(id => <option key={id} value={id}>{name(id)}</option>)}</select></label></>}
+    {camera.ready && <label><input type="checkbox" checked={camera.selected} onChange={event => camera.select(event.target.checked)} /> Record this frame</label>}
     <button className="button w-full" disabled={!pair[0] || !pair[1] || pair[0] === pair[1] || !pair.includes(breaker)}>Start frame</button>
     {game.actionError&&<p role="alert" className="connected-error">{game.actionError}<button type="button" className="text-button notification-close" aria-label="Close frame error" onClick={game.dismissNotifications}>×</button></p>}
   </fieldset></form>
@@ -107,10 +113,13 @@ export function SessionView({ game, sessionId, historyBackTo = '/matches' }: { g
     return () => window.clearTimeout(timer)
   }, [feedback])
   const state = game.state?.session.id === sessionId ? game.state : null
-  if (!state) return <p role="status">{game.error ? 'Match could not be loaded. Refresh scores to try again.' : 'Loading saved match…'}</p>
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const camera = useMatchCameraController(game.userId, sessionId, state?.session.status === 'active' && game.canScore)
+  const cameraPanel = cameraOpen && <MatchCamera userId={game.userId} sessionId={sessionId} open={state?.can_set_up_camera === true && state.session.status === 'active'} />
+  if (!state) return <div>{cameraPanel}<p role="status">{game.error || 'Loading saved match…'}</p></div>
   if (state.session.status === 'draft') return <p role="status">This match night hasn’t started yet.</p>
   const recordingEnabled = state.session.group_id !== null
-  const scoringView = recordingEnabled || game.canScore
+  const scoringView = game.canScore
   const active = state.frames.find(f => f.status === 'running' || f.status === 'paused')
   const editFrame = state.frames.find(f => f.id === editing)
   const open = state.session.status === 'active'
@@ -124,7 +133,11 @@ export function SessionView({ game, sessionId, historyBackTo = '/matches' }: { g
   const top = Math.max(...Object.values(state.scores).filter((n): n is number=>n!==null))
   const leaders = state.participants.filter(p=>state.scores[p.player_id]===top)
   const completionLabel = leaders.length>1 ? state.participants.length===2 ? 'Night finished · draw' : 'Night finished · shared top score' : state.participants.length===2 ? `${leaders[0]?.display_name ?? 'Player'} won the night` : `${leaders[0]?.display_name ?? 'Player'} finished top`
-  return <div className={`live-page ${open ? 'gameplay-page' : 'completed-match-page'}`}>{!open && <a className="back-link" href={`#${historyBackTo}`}>← {historyBackTo === '/account/replays' ? 'Back to My Replays' : 'Back to History'}</a>}
+  return <div className={`live-page ${open ? 'gameplay-page' : 'completed-match-page'}`}>
+    {cameraPanel}
+    {open && !cameraOpen && state.can_set_up_camera && <button type="button" className="button button-secondary" onClick={() => setCameraOpen(true)}>Set up camera</button>}
+    {open && scoringView && <p role="status">Match camera · {camera.label}{camera.frameId && state.frames.find(frame => frame.id === camera.frameId) ? ` · Frame ${state.frames.find(frame => frame.id === camera.frameId)?.frame_number}` : ''}{camera.notice && ` · ${camera.notice}`}</p>}
+    {!open && <a className="back-link" href={`#${historyBackTo}`}>← {historyBackTo === '/account/replays' ? 'Back to My Replays' : 'Back to History'}</a>}
     {!active && (open ? <header className="between-frame-header"><h1>{state.session.venue_name ?? game.options?.venues.find(v => v.id === state.session.venue_id)?.display_name ?? 'At the table'}</h1><span>Next frame · {Math.max(0, ...state.frames.map(f => f.frame_number)) + 1}</span></header> : <PageHeading label="Night finalized" title={state.session.venue_name ?? game.options?.venues.find(v => v.id === state.session.venue_id)?.display_name ?? 'At the table'}>{state.session.date_precision === 'instant' && state.session.occurred_at && Number.isFinite(Date.parse(state.session.occurred_at)) ? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(state.session.occurred_at)) : displayDate(state.session.occurred_on)}</PageHeading>)}
     {!active && (frameFeedback || nightFeedback) && <div className="saved-feedback-slot">{(frameFeedback || nightFeedback) && <p key={feedback!.key} className={`saved-feedback ${nightFeedback?`night-complete ${leaders.length>1?'draw-complete':''}`:'frame-complete'}`} role="status">{nightFeedback ? completionLabel : `✓ ${name(feedback!.winnerId!)} · frame saved`}</p>}</div>}
     {(!open || !active || !scoringView) && <section className="score-table rail" aria-label="Saved scores"><div className={display.length === 2 ? 'score-pair' : 'connected-score-roster'}>{display.map(p => <div className={`score-side ${frameFeedback && feedback?.winnerId===p.player_id ? 'score-confirmed' : nightFeedback && leaders.length===1 && leaders.some(l=>l.player_id===p.player_id) ? 'night-confirmed' : ''}`} key={p.player_id}><h2>{name(p.player_id)}</h2><span className="big-score">{state.scores[p.player_id] ?? '—'}</span><small className="muted">Frames won</small></div>)}</div></section>}
@@ -134,7 +147,8 @@ export function SessionView({ game, sessionId, historyBackTo = '/matches' }: { g
       celebrated.current.add(active.id)
       setFeedback({kind:'frame',key:active.id,winnerId,score:(state.scores[winnerId] ?? 0)+1})
     }} />}
-    {open && !active && scoringView && <PairSetup key={`${state.session.id}:${state.session.revision}`} game={game} state={state} />}
+    {open && !active && scoringView && <PairSetup key={`${state.session.id}:${state.session.revision}`} game={game} state={state} camera={camera} />}
+    {open && !scoringView && active && <p role="status">Frame {active.frame_number} · {active.status === 'paused' ? 'Paused' : 'In progress'}</p>}
     {open && <TonightsForm key={sessionId} state={state} />}
     {open && (scoringView || game.canAbandon) && <div className="match-lifecycle-actions">
       {scoringView && <button className="button button-secondary w-full finish-night" disabled={game.inputBlocked || !!game.intent || !!active || !state.frames.some(f => f.status === 'completed') || !game.canScore} onClick={() => setReview(true)}>Finish match night</button>}

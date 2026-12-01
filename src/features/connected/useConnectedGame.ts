@@ -53,16 +53,24 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
   const [generation, setGeneration] = useState(0)
   const [overviewRefresh, setOverviewRefresh] = useState(0)
   const [overview, setOverview] = useState<{ key: string; data: MatchOverview | null } | null>(null)
-  const overviewKey = JSON.stringify([userId, route, overviewRefresh, generation])
+  const overviewKey = JSON.stringify([userId, route, generation])
   useEffect(() => {
     let live = true
-    getMatchOverview(userId, route === '/home').then(data => {
-      if (live) setOverview({ key: overviewKey, data })
-    }).catch(() => {
-      if (live) setOverview({ key: overviewKey, data: null })
-    })
-    return () => { live = false }
-  }, [userId, route, overviewKey])
+    let loadingOverview = false
+    const load = async () => {
+      if (loadingOverview) return
+      loadingOverview = true
+      try {
+        const data = await getMatchOverview(userId, route === '/home')
+        if (live) setOverview({ key: overviewKey, data })
+      } catch {
+        if (live) setOverview(previous => previous?.key === overviewKey ? previous : { key: overviewKey, data: null })
+      } finally { loadingOverview = false }
+    }
+    void load()
+    const timer = window.setInterval(() => { if (!document.hidden) void load() }, 5000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [userId, route, overviewKey, overviewRefresh])
   useEffect(() => {
     const refreshOnFocus = () => setOverviewRefresh(value => value + 1)
     window.addEventListener('focus', refreshOnFocus)
@@ -143,6 +151,27 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
     return () => { live = false }
   }, [sessionId, generation])
 
+  const watching = state?.session.id === sessionId && state.session.status === 'active' && state.can_score === false
+  useEffect(() => {
+    if (!watching) return
+    let live = true
+    let running = false
+    const timer = window.setInterval(async () => {
+      if (running || document.hidden) return
+      running = true
+      try {
+        const saved = await getSessionState(sessionId)
+        if (live) setState(previous => previous?.session.id === sessionId && previous.session.revision <= saved.session.revision ? saved : previous)
+      } catch (reason) {
+        if (live && reason && typeof reason === 'object' && 'code' in reason && reason.code === '42501') {
+          setState(previous => previous?.session.id === sessionId ? null : previous)
+          setError('This match is no longer available.')
+        }
+      } finally { running = false }
+    }, 3000)
+    return () => { live = false; window.clearInterval(timer) }
+  }, [sessionId, watching])
+
   function refresh() {
     setError(''); setListsLoading(Boolean(groupId)); setSessionLoading(Boolean(sessionId)); setGeneration(x => x + 1)
   }
@@ -157,8 +186,8 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
     }
     if (result && typeof result === 'object' && 'session' in result) {
       const saved = result as SessionState
-      setState(previous => saved.session.group_id === null && previous?.session.id === saved.session.id
-        ? { ...saved, can_score: saved.session.status === 'active' && previous.can_score, can_abandon: saved.session.status === 'active' && previous.can_abandon } : saved)
+      setState(previous => previous?.session.id === saved.session.id
+        ? { ...saved, can_score: saved.can_score ?? (saved.session.status === 'active' && previous.can_score), can_abandon: saved.can_abandon ?? (saved.session.status === 'active' && previous.can_abandon) } : saved)
       if (saved.session.group_id) selectedGroup = saved.session.group_id
       setSessionLoading(true)
       window.location.hash = `/session/${saved.session.id}`
@@ -171,10 +200,15 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
     setGroupId(selectedGroup)
     setNotice('Saved.'); setListsLoading(Boolean(selectedGroup)); setGeneration(x => x + 1)
   }
-  async function perform(run: () => Promise<unknown>) {
+  async function perform(run: () => Promise<unknown>, onSaved?: (result: unknown) => void) {
     const origin=window.location.hash
     setBusy(true); setError(''); setNotice('');setActionError('')
-    try { apply(await run()); return true }
+    try {
+      const result = await run()
+      apply(result)
+      if (onSaved) queueMicrotask(() => onSaved(result))
+      return true
+    }
     catch (e) { if(window.location.hash===origin){setError(errorMessage(e));setActionError(errorMessage(e))}return false }
     finally { setIntent(coordinator.current); setBusy(false) }
   }
@@ -192,15 +226,15 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
     } catch { setLookupNotice('The status check could not finish. Your original request is retained.') }
     finally { setIntent(coordinator.current); setCheckingSaved(false); setBusy(false) }
   }
-  function submit(kind: Intent['kind'], name: string, args: Record<string, unknown>) {
+  function submit(kind: Intent['kind'], name: string, args: Record<string, unknown>, onSaved?: (result: unknown) => void) {
     if(navigator.onLine===false){setActionError('You’re offline. Connect to the internet before saving.');return Promise.resolve(false)}
     if (!ready || coordinator.busy || coordinator.current) {setActionError(!ready?'Your saved request could not be checked. Review local save recovery in Account before scoring.':'A previous action still needs confirmation. Check its saved status before scoring.');return Promise.resolve(false)}
     const id = crypto.randomUUID()
     const operation: Intent = { kind, name, args: { ...args, p_operation: id }, id, userId, status: 'pending', createdAt: new Date().toISOString() }
-    return perform(() => coordinator.submit(operation))
+    return perform(() => coordinator.submit(operation), onSaved)
   }
-  function scoring<Name extends ScoringName>(name: Name, args: Omit<Functions[Name]['Args'], 'p_operation'>) {
-    return submit('scoring', name, args)
+  function scoring<Name extends ScoringName>(name: Name, args: Omit<Functions[Name]['Args'], 'p_operation'>, onSaved?: (state: SessionState) => void) {
+    return submit('scoring', name, args, onSaved && (result => onSaved(result as SessionState)))
   }
   function setup<Name extends SetupName>(name: Name, args: Omit<Functions[Name]['Args'], 'p_operation'>) {
     return submit('setup', name, args)
@@ -231,7 +265,7 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
     ready, busy, intent, error, notice, lookupNotice, checkingSaved, checkSaved, scoring, setup, refresh, recoveryProblem, retryRecovery, dismissNotifications, checkRemovedMatch, actionError,
     inputBlocked: busy || sessionLoading || (!independentSession && (listsLoading || (!!groupId && loadedGroup !== groupId))),
     blocked: !ready || busy || !!intent || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),
-    canScore: independentSession ? state?.can_score === true : ['owner', 'admin', 'scorer'].includes(role ?? ''),
+    canScore: state?.session.id === sessionId && state.can_score !== undefined && state.session.status === 'active' ? state.can_score : independentSession ? false : ['owner', 'admin', 'scorer'].includes(role ?? ''),
     canAbandon: independentSession ? state?.can_abandon === true : ['owner', 'admin'].includes(role ?? ''),
     canAdmin: !independentSession && ['owner', 'admin'].includes(role ?? ''),
     selectGroup(id: string, goToPlay = true) { if (busy || sessionId || !groups.some(g => g.id === id)) return; setGroupId(id); setOptions(null); setSessions([]); setStandings([]); setListsLoading(true); if (goToPlay) window.location.hash = '/play' },

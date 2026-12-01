@@ -75,10 +75,10 @@ test('notification state dismisses explicitly and success notices expire without
   OperationCoordinator:class{current=null;busy=false;constructor(){coordinator=this}async submit(){submits++;return {id:'venue',group_id:'group'}}async checkSaved(){return {status:'not_confirmed',message:'Request preserved'}}},intentStore:{},restoreStartupRecovery:async()=>({intent:null,acknowledged:null}),
   listGroups:async()=>[],getMyMemberships:async()=>[],listPlayerContexts:async()=>[],getMyMatchups:async()=>null,
   getSetupOptions:async()=>({players:[],venues:[],rules:[],seasons:[]}),listSessions:async()=>[],getStandings:async()=>[],
-  chooseGroup:()=>'',readLastGroup:()=>'',rememberGroup:()=>{},RecoveryStorageError:class extends Error{}
+  getMatchOverview:async()=>({active:null,latest:null}),chooseGroup:()=>'',readLastGroup:()=>'',rememberGroup:()=>{},RecoveryStorageError:class extends Error{}
  }
  globalThis.__notifications=mock
- globalThis.window={location:{hash:'#/play'},setTimeout:(f,delay)=>{assert.equal(delay,3000);timer=f;return 99},clearTimeout(){},addEventListener(){},removeEventListener(){}}
+ globalThis.window={location:{hash:'#/play'},setTimeout:(f,delay)=>{assert.equal(delay,3000);timer=f;return 99},clearTimeout(){},setInterval(){return 100},clearInterval(){},addEventListener(){},removeEventListener(){}}
  globalThis.document={visibilityState:'visible',addEventListener(){},removeEventListener(){}}
  const imports=Object.keys(mock).join(',')
  let src=(await read('src/features/connected/useConnectedGame.ts')).replace(/^import .*$/gm,'').replaceAll('import.meta.env.VITE_SUPABASE_URL',"'https://project.example.invalid'")

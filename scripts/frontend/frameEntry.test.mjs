@@ -106,7 +106,7 @@ test('editor prepopulates saved Golden Break and Super Foul without changing the
 test('fixed pair starts with one submission, uses saved defaults and keeps safe fallback/rotating selectors',async()=>{
  const calls=[];const game={canScore:true,scoring:async(name,args)=>{calls.push({name,args})}}
  const state={session:{id:'night',revision:1,initial_breaker_id:'b'},frames:[],participants:[{player_id:'a',side:1,display_name:'Alpha'},{player_id:'b',side:2,display_name:'Beta'}]}
- const render=()=>{cursor=0;return PairSetup({game,state})};values=[]
+ const render=()=>{cursor=0;return PairSetup({game,state,camera:{ready:false}})};values=[]
  let tree=render();assert.equal(nodes(tree).filter(n=>n.type==='select').length,0)
  assert.equal(find(tree,n=>n.children.includes('Start frame')).props.disabled,false)
  tree.props.onSubmit({preventDefault(){}});assert.deepEqual(calls[0],{name:'start_frame',args:{p_session:'night',p_expected_revision:1,p_players:['a','b'],p_breaker:'b'}})
