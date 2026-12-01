@@ -1,5 +1,5 @@
 import { actorAuthorization, getSupabase } from './supabase'
-import type { Database, SessionState } from './database.types'
+import type { Database, NightResult, SessionState } from './database.types'
 import { DatabaseOperationError } from './scoringService'
 
 type Functions = Database['app']['Functions']
@@ -55,4 +55,19 @@ export function saveLobbyChange(userId: string, args: Functions['update_match_lo
 
 export function addLobbyGuest(userId: string, args: Functions['add_match_guest']['Args']) {
   return request(userId, 'add_match_guest', args)
+}
+
+export interface MatchOverview {
+  active: { id: string; venue: string | null } | null
+  latest: NightResult | null
+}
+
+export async function getMatchOverview(userId: string, includeLatest: boolean): Promise<MatchOverview> {
+  const data = await request(userId, 'get_my_match_overview', { p_include_latest: includeLatest })
+  const overview = data as unknown as MatchOverview | null
+  if (!overview || (overview.active !== null && typeof overview.active?.id !== 'string')
+    || (overview.latest !== null && (overview.latest?.session.status !== 'finalized' || !Array.isArray(overview.latest.participants)))) {
+    throw new Error('Match summary could not be loaded.')
+  }
+  return overview
 }

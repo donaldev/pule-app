@@ -81,13 +81,13 @@ export class OperationCoordinator {
   }
   /** Explicit outcome acknowledgment, not a fabricated receipt for the original operation.
    * A different authorized removal may already have achieved the exact intended result. */
-  async acknowledgeRemovedMatch(userId:string, verify:(sessionId:string)=>Promise<{id:string;group_id:string;removed?:boolean;mode?:string}>) {
+  async acknowledgeRemovedMatch(userId:string, verify:(sessionId:string)=>Promise<{id:string;group_id:string|null;removed?:boolean;mode?:string}>) {
     const original=this.current
     if(this.busy||!original||original.userId!==userId||original.kind!=='setup'||original.name!=='remove_match'||typeof original.args.p_session!=='string')throw new Error('No removal request is available.')
     this.busy=true
     try {
       const proof=await verify(original.args.p_session)
-      if(proof.removed!==true||proof.id!==original.args.p_session||proof.mode!==original.args.p_mode||!proof.group_id)throw new Error('The server has not confirmed this match removal. Nothing was cleared.')
+      if(proof.removed!==true||proof.id!==original.args.p_session||proof.mode!==original.args.p_mode||(proof.group_id===null ? proof.mode!=='abandon' : !proof.group_id))throw new Error('The server has not confirmed this match removal. Nothing was cleared.')
       await this.store.remove(original)
       this.current=null
       return proof

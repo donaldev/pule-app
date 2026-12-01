@@ -44,9 +44,14 @@ export function PlayNights({ game }: { game: ConnectedGame }) {
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const operation = useRef<{ id: string; request?: Promise<string> } | null>(null)
-  const canOpen = game.ready && !game.busy && !game.intent
+  const canOpen = game.ready && !game.busy && !game.intent && !game.overviewLoading && !game.overviewFailed
   const userId = game.userId
+  const activeId = game.activeMatch?.id
   useEffect(() => {
+    if (activeId) {
+      window.location.replace(`#/session/${activeId}`)
+      return
+    }
     if (!canOpen) return
     let live = true
     const origin = window.location.hash
@@ -58,11 +63,12 @@ export function PlayNights({ game }: { game: ConnectedGame }) {
       if (live) setError(lobbyError(failure))
     })
     return () => { live = false }
-  }, [canOpen, retry, userId])
+  }, [activeId, canOpen, retry, userId])
   return <section className="narrow-page match-lobby">
     <PageHeading label="Play" title="New match night" />
     {game.intent || game.recoveryProblem
       ? <p className="annotation">An action still needs checking. <a href="#/account">Open save recovery</a></p>
+      : game.overviewFailed ? <p role="alert">Couldn’t check for an active match. <button className="text-button" onClick={game.refreshOverview}>Try again</button></p>
       : error ? <p role="alert">{error} <button className="text-button" onClick={() => {
         if (operation.current) operation.current.request = undefined
         setError('')
@@ -208,7 +214,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
         </li>
       })}</ul>
       {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => { setAddingGuest(false); setAdding(true) }}><Icon name="plus" size={18} /> Add player</button>}
-      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Share your join link or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
+      {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Add a previous opponent, share the join link or add a guest.' : 'Waiting for the organiser to add a player.'}</p>}
     </section>
 
     {lobby.can_manage && opponents.length > 0 && <section className="lobby-panel" aria-labelledby="lobby-opponents-title">

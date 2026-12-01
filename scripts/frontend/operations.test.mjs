@@ -282,6 +282,8 @@ test('match removal receipts bind exact match, revision and destructive action',
  assert.deepEqual(command,{action:'remove_match',group_id:null,data:{session_id:'night-one',expected_revision:7,mode:'abandon'}})
  const saved={status:'confirmed_committed',operation_id:'remove-op',actor_id:'account-one',group_id:'group-one',command,committed_at:'2026-01-01',saved:{kind:'setup',entity_id:'night-one'}}
  assert.equal(receiptMatches(original,saved),true)
+ assert.equal(receiptMatches(original,{...saved,group_id:null}),true)
+ assert.equal(receiptMatches(original,{...saved,group_id:null,saved:{kind:'setup',entity_id:'other-night'}}),false)
  assert.equal(receiptMatches(original,{...saved,command:{...command,data:{...command.data,mode:'delete'}}}),false)
 })
 

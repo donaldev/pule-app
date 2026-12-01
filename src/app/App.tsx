@@ -97,7 +97,7 @@ function ConnectedApp({ session }: { session: Session }) {
   const sessionId = matchSessionId(route)
   const lobbyId = matchLobbyId(route)
   const inviteToken = matchInviteToken(route)
-  const game = useConnectedGame(session.user.id, sessionId)
+  const game = useConnectedGame(session.user.id, sessionId, route)
   const main = useRef<HTMLElement>(null)
   const [launched, setLaunched] = useState(false)
   const markLaunched = useCallback(() => setLaunched(true), [])
@@ -130,6 +130,12 @@ function ConnectedApp({ session }: { session: Session }) {
     <aside className="sidebar"><a className="wordmark" href="#/home">pule<span>●</span></a><nav aria-label="Main navigation">{nav}</nav></aside>
     <div className="workspace"><header className="topbar"><a className="wordmark mobile-logo" href="#/home">pule<span>●</span></a><a className="text-button header-account" href="#/account">Account</a></header>
 
+      {game.activeMatch && game.activeMatch.id !== sessionId && !['/home','/play','/setup'].includes(route) &&
+        <a className="active-match-banner" href={`#/session/${game.activeMatch.id}`}>
+          <Icon name="play" size={18} /><strong>Resume match night</strong>
+          {game.activeMatch.venue && <span>{game.activeMatch.venue}</span>}
+          <Icon name="arrow" size={18} />
+        </a>}
       {!online && !game.intent && <div className="notice notice-warning" role="status">You’re offline. Connect to the internet to save scores.</div>}
       <main id="main" className={`main-content ${live ? 'main-live' : ''}`} tabIndex={-1} ref={main}>
         <PlayerInitialization game={game} route={route} launch={!launched} claimPrompt={<Suspense fallback={null}><GuestEmailClaimPrompt game={game}/></Suspense>}>

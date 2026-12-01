@@ -6,6 +6,8 @@ import { PageHeading } from '../../components/ui/Primitives'
 import { PuleLoading } from '../../components/ui/PuleLoading'
 import { Icon } from '../../components/ui/Icon'
 import type { NightResult, SessionState } from '../../data/remote/database.types'
+import { getPersonalStats, type PersonalStats } from '../../data/remote/identityService'
+import { actorAuthorization } from '../../data/remote/supabase'
 import { countPublishedReplays } from '../../data/remote/replayService'
 import { getSessionState, listIndependentHistory } from '../../data/remote/scoringService'
 import type { ConnectedGame } from '../connected/useConnectedGame'
@@ -14,56 +16,45 @@ import { participantKey, playerContextLabel } from '../connected/matchupPresenta
 import { displayDate, frameRate, nightOutcome, rankPlayers } from './presentation'
 
 export function PersonalHome({ name, game }: { name: string; game: ConnectedGame }) {
-  // The existing session list is ordered newest first. Load details for one result only.
-  const latestId = game.sessions.find(session => session.status === 'finalized')?.id
-  const active = game.sessions.find(session => session.status === 'active')
-  const { groupId, listsLoading } = game
-  const [retry, setRetry] = useState(0)
-  const [result, setResult] = useState<{ id: string; group: string; state: SessionState | null } | null>(null)
-
+  const { activeMatch: active, latestMatch: latest, overviewLoading: loading, overviewFailed: failed, userId } = game
+  const latestId = latest?.session.id
+  const [personal, setPersonal] = useState<{ userId: string; latestId: string; stats: PersonalStats } | null>(null)
   useEffect(() => {
-    if (!latestId || listsLoading) return
+    if (!latestId) return
     let live = true
-    getSessionState(latestId).then(state => {
-      if (live) setResult({ id: latestId, group: groupId, state: state.session.group_id === groupId && state.session.id === latestId && state.session.status === 'finalized' ? state : null })
-    }).catch(() => {
-      if (live) setResult({ id: latestId, group: groupId, state: null })
-    })
+    actorAuthorization(userId).then(getPersonalStats).then(stats => {
+      if (live && stats) setPersonal({ userId, latestId, stats })
+    }).catch(() => { /* The performance highlight is optional. */ })
     return () => { live = false }
-  }, [groupId, latestId, listsLoading, retry])
-
-  const selected = result?.id === latestId && result?.group === groupId ? result : null
-  const loading = game.loading || listsLoading || (!!latestId && !selected && !game.error)
-  const failed = !!game.error || (!!selected && !selected.state)
-  const personal = game.standings.find(row => row.player_id === game.matchupCatalog?.player_id)
-  const decisive = personal ? personal.wins + personal.losses : 0
-  const highlight = personal && decisive >= 8 && personal.wins > personal.losses && !game.error ? personal : null
+  }, [latestId, userId])
+  const stats = personal?.userId === userId && personal.latestId === latestId ? personal.stats : null
+  const decisive = stats ? stats.wins + stats.losses : 0
+  const highlight = stats && decisive >= 8 && stats.wins > stats.losses ? stats : null
 
   return <div className="personal-home">
     <PageHeading label={name || game.matchupCatalog?.player_name || ''} title="Home" />
-    <a className="button home-play" href={active ? `#/session/${active.id}` : '#/play'}>
-      <Icon name="play" />{active ? 'Resume match night' : 'Start match night'}<Icon name="arrow" />
-    </a>
-    {active && <p className="home-active-context">{game.options?.venues.find(v => v.id === active.venue_id)?.display_name ?? 'Match in progress'} · <a href="#/play">Start a new match</a></p>}
+    {loading ? <PuleLoading label="Checking for an active match" /> : failed ?
+      <p role="alert">Couldn’t load your matches. <button className="text-button" onClick={game.refreshOverview}>Try again</button></p> :
+      <a className="button home-play" href={active ? `#/session/${active.id}` : '#/play'}>
+        <Icon name="play" />{active ? 'Resume match night' : 'Start match night'}<Icon name="arrow" />
+      </a>}
+    {active?.venue && <p className="home-active-context">{active.venue}</p>}
     <nav className="home-collections" aria-label="Your collections">
       <a href="#/account/shots"><Icon name="target" />My Shots<Icon name="arrow" size={16} /></a>
       <a href="#/account/replays"><Icon name="video" />My Replays<Icon name="arrow" size={16} /></a>
     </nav>
-    {game.groups.length > 0 && <MatchContext game={game} labelText="Match group" />}
-    {selected?.state && <section className="home-results">
+    {latest && <section className="home-results">
       <div className="section-title"><h2>Latest result</h2><a href="#/matches">History <Icon name="arrow" /></a></div>
-      <NightCard state={selected.state} game={game} />
+      <NightCard state={latest} game={game} />
     </section>}
-    {loading && !selected?.state && <PuleLoading label="Loading latest result" />}
-    {failed && !loading && <p role="alert">The latest result couldn’t be loaded. <button className="text-button" onClick={() => { setResult(null); if (game.error) game.refresh(); else setRetry(value => value + 1) }}>Try again</button></p>}
-    {!latestId && !loading && !failed && <section className="home-first-match">
+    {!latest && !loading && !failed && <section className="home-first-match">
       <h2>{active ? 'Match night in progress' : 'Your first match night'}</h2>
       <p>{active ? 'Your scoreboard will appear here when the night finishes.' : 'Pick your players and venue to get started. Your latest result will appear here.'}</p>
     </section>}
     {highlight && <a className="home-highlight" href="#/stats/personal">
       <Icon name="trophy" />
-      <span><strong>{Math.round(100 * highlight.wins / decisive)}% win rate head to head</strong>
-        <small>{highlight.wins} of {decisive} nights with a winner in this group · {highlight.draws} {highlight.draws === 1 ? 'draw' : 'draws'}</small>
+      <span><strong>{Math.round(100 * highlight.wins / decisive)}% head-to-head win rate</strong>
+        <small>{highlight.wins} of {decisive} nights with a winner · {highlight.draws} {highlight.draws === 1 ? 'draw' : 'draws'}</small>
       </span>
       <Icon name="arrow" size={18} />
     </a>}

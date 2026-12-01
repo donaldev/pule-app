@@ -33,12 +33,12 @@ export async function reconcileReceipt(intent: Intent, receipt: ReceiptLookup) {
     await actorAuthorization(intent.userId)
     return {id:entity,group_id:receipt.group_id}
   }
-  if (receipt.group_id === null) throw new Error('Group receipt has no group.')
   if(intent.name==='remove_match'){
     const data=await getRemovedMatch(String(intent.args.p_session),intent.userId)
     if(data.id!==entity || data.group_id!==receipt.group_id || data.mode!==intent.args.p_mode)throw new Error('Removal could not be confirmed.')
     return data
   }
+  if (receipt.group_id === null) throw new Error('Group receipt has no group.')
   if(intent.name==='claim_guest_email'){
     const catalog=await getMyMatchups()
     if(entity!==intent.args.p_player || catalog?.player_id!==entity || !catalog.matchups.some(m=>m.group_id===receipt.group_id && m.player_ids.includes(entity)))throw new Error('Claim no longer accessible.')
@@ -83,7 +83,7 @@ export async function reconcileReceipt(intent: Intent, receipt: ReceiptLookup) {
 export async function getRemovedMatch(sessionId:string,userId:string) {
  const authorization=await actorAuthorization(userId)
  const {data,error}=await getSupabase().rpc('get_match_removal',{p_session:sessionId}).setHeader('Authorization',authorization).retry(false).abortSignal(AbortSignal.timeout(20_000))
- if(error || data?.removed!==true || data.id!==sessionId || !data.group_id || !['abandon','delete'].includes(data.mode??''))throw new Error('This match removal could not be verified. Keep the original request and try checking again.')
+ if(error || data?.removed!==true || data.id!==sessionId || (data.group_id === null ? data.mode !== 'abandon' : !data.group_id) || !['abandon','delete'].includes(data.mode??''))throw new Error('This match removal could not be verified. Keep the original request and try checking again.')
  await actorAuthorization(userId)
  return data
 }

@@ -1,3 +1,4 @@
+import { getMatchOverview, type MatchOverview } from '../../data/remote/matchLobbyService'
 import { getRemovedMatch, lookupOperationReceipt, reconcileReceipt } from '../../data/remote/receiptService'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Database, SessionState, SetupResult, Standing } from '../../data/remote/database.types'
@@ -35,7 +36,7 @@ async function send(intent: Intent) {
   }
   throw new Error('Unrecognized recovery operation. Nothing was sent.')
 }
-export function useConnectedGame(userId: string, sessionId: string) {
+export function useConnectedGame(userId: string, sessionId: string, route: string) {
   const groupPreferenceKey = `pule:last-group:${import.meta.env.VITE_SUPABASE_URL}:${userId}`
   const [coordinator] = useState(() => new OperationCoordinator(intentStore, send))
   const [intent, setIntent] = useState<Intent | null>(null)
@@ -50,6 +51,23 @@ export function useConnectedGame(userId: string, sessionId: string) {
   const [lookupNotice, setLookupNotice] = useState('')
   const [checkingSaved, setCheckingSaved] = useState(false)
   const [generation, setGeneration] = useState(0)
+  const [overviewRefresh, setOverviewRefresh] = useState(0)
+  const [overview, setOverview] = useState<{ key: string; data: MatchOverview | null } | null>(null)
+  const overviewKey = JSON.stringify([userId, route, overviewRefresh, generation])
+  useEffect(() => {
+    let live = true
+    getMatchOverview(userId, route === '/home').then(data => {
+      if (live) setOverview({ key: overviewKey, data })
+    }).catch(() => {
+      if (live) setOverview({ key: overviewKey, data: null })
+    })
+    return () => { live = false }
+  }, [userId, route, overviewKey])
+  useEffect(() => {
+    const refreshOnFocus = () => setOverviewRefresh(value => value + 1)
+    window.addEventListener('focus', refreshOnFocus)
+    return () => window.removeEventListener('focus', refreshOnFocus)
+  }, [])
   const [groups, setGroups] = useState<Awaited<ReturnType<typeof listGroups>>>([])
   const [memberships, setMemberships] = useState<Awaited<ReturnType<typeof getMyMemberships>>>([])
   const [groupId, setGroupId] = useState('')
@@ -73,7 +91,7 @@ export function useConnectedGame(userId: string, sessionId: string) {
     startup.current ??= restoreStartupRecovery(coordinator,userId,id=>lookupOperationReceipt(id,userId),receipt=>reconcileReceipt(coordinator.current!,receipt),id=>getRemovedMatch(id,userId))
     startup.current.then(result=>{if(live){
       setIntent(result.intent);setRecoveryProblem(null);setReady(true)
-      if(result.acknowledged && window.location.hash===`#/session/${result.acknowledged.args.p_session}`)window.location.hash=result.acknowledged.args.p_mode==='delete'?'/matches':'/play'
+      if(result.acknowledged && window.location.hash===`#/session/${result.acknowledged.args.p_session}`)window.location.hash='/matches'
     }}).catch(error=>{if(live)setRecoveryProblem(error instanceof RecoveryStorageError?error:new RecoveryStorageError('unavailable','Recovery storage could not be checked. Your saved request is preserved.'))})
     return () => { live = false }
   }, [coordinator, userId, recoveryAttempt])
@@ -132,13 +150,15 @@ export function useConnectedGame(userId: string, sessionId: string) {
     setActionError('')
     let selectedGroup = groupId
     if (result && typeof result === 'object' && 'removed' in result && result.removed === true) {
-      setGroupId((result as SetupResult).group_id); setState(null); setNotice('Match removed.'); setListsLoading(true); setGeneration(x=>x+1);
-      window.location.hash = 'mode' in result && result.mode === 'delete' ? '/matches' : '/play'; return
+      const removed = result as Omit<SetupResult, 'group_id'> & { group_id: string | null }
+      if (removed.group_id) setGroupId(removed.group_id)
+      setState(null); setNotice('Match removed.'); setListsLoading(Boolean(groupId)); setGeneration(x=>x+1)
+      window.location.hash = '/matches'; return
     }
     if (result && typeof result === 'object' && 'session' in result) {
       const saved = result as SessionState
       setState(previous => saved.session.group_id === null && previous?.session.id === saved.session.id
-        ? { ...saved, can_score: saved.session.status === 'active' && previous.can_score } : saved)
+        ? { ...saved, can_score: saved.session.status === 'active' && previous.can_score, can_abandon: saved.session.status === 'active' && previous.can_abandon } : saved)
       if (saved.session.group_id) selectedGroup = saved.session.group_id
       setSessionLoading(true)
       window.location.hash = `/session/${saved.session.id}`
@@ -202,11 +222,17 @@ export function useConnectedGame(userId: string, sessionId: string) {
   return {
     userId, groups, groupId, playerContexts, matchupCatalog, resolvedPlayers, resolvedGroupId, memberships, role, options: optionsGroup === groupId ? options : null,
     sessions: optionsGroup === groupId ? sessions : [], standings: standingsGroup === groupId ? standings : [],
+    activeMatch: overview?.key === overviewKey ? overview.data?.active ?? null : null,
+    latestMatch: overview?.key === overviewKey ? overview.data?.latest ?? null : null,
+    overviewLoading: overview?.key !== overviewKey,
+    overviewFailed: overview?.key === overviewKey && overview.data === null,
+    refreshOverview: () => setOverviewRefresh(value => value + 1),
     state, loading, sessionLoading, destinationLoading: !!groupId && destinationGroup !== groupId, listsLoading: listsLoading || (!!groupId && loadedGroup !== groupId),
     ready, busy, intent, error, notice, lookupNotice, checkingSaved, checkSaved, scoring, setup, refresh, recoveryProblem, retryRecovery, dismissNotifications, checkRemovedMatch, actionError,
     inputBlocked: busy || sessionLoading || (!independentSession && (listsLoading || (!!groupId && loadedGroup !== groupId))),
     blocked: !ready || busy || !!intent || sessionLoading || listsLoading || (!!groupId && loadedGroup !== groupId),
     canScore: independentSession ? state?.can_score === true : ['owner', 'admin', 'scorer'].includes(role ?? ''),
+    canAbandon: independentSession ? state?.can_abandon === true : ['owner', 'admin'].includes(role ?? ''),
     canAdmin: !independentSession && ['owner', 'admin'].includes(role ?? ''),
     selectGroup(id: string, goToPlay = true) { if (busy || sessionId || !groups.some(g => g.id === id)) return; setGroupId(id); setOptions(null); setSessions([]); setStandings([]); setListsLoading(true); if (goToPlay) window.location.hash = '/play' },
     retry: () => perform(() => coordinator.retry(userId)), discardRejected,

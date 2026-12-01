@@ -11,7 +11,7 @@ export async function saveSetupCommand<Name extends SetupCommand>(name: Name, ar
   if (expectedUserId) request.setHeader('Authorization', await actorAuthorization(expectedUserId))
   const { data, error } = await request
   if (error) throw new DatabaseOperationError(error)
-  if (!data || typeof data.id !== 'string' || (typeof data.group_id !== 'string' && !(name === 'initialize_my_player' && data.group_id === null))) throw new Error('Invalid setup response.')
+  if (!data || typeof data.id !== 'string' || (typeof data.group_id !== 'string' && !(data.group_id === null && (name === 'initialize_my_player' || (name === 'remove_match' && data.removed === true && data.mode === 'abandon'))))) throw new Error('Invalid setup response.')
   return data
 }
 

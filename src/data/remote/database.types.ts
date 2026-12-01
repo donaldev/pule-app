@@ -64,6 +64,7 @@ export interface SavedFrame {
 }
 export interface SessionState {
   can_score?: boolean
+  can_abandon?: boolean
   session: SessionRow
   participants: { player_id: UUID; side: number; display_name: string }[]
   standings: SessionStanding[]
@@ -124,8 +125,8 @@ export interface Database {
       resolve_matchup: { Args: { p_operation: UUID; p_players: UUID[]; p_timezone: string }; Returns: SetupResult }
       lookup_operation_receipt: { Args: { p_operation: UUID }; Returns: Json }
       create_group: { Args: { p_operation: UUID; p_name: string; p_timezone: string }; Returns: SetupResult }
-      remove_match: {Args:{p_operation:UUID;p_session:UUID;p_expected_revision:number;p_mode:'abandon'|'delete'};Returns:SetupResult}
-      get_match_removal: {Args:{p_session:UUID};Returns:SetupResult}
+      remove_match: {Args:{p_operation:UUID;p_session:UUID;p_expected_revision:number;p_mode:'abandon'|'delete'};Returns:Omit<SetupResult,'group_id'> & {group_id:UUID|null}}
+      get_match_removal: {Args:{p_session:UUID};Returns:Omit<SetupResult,'group_id'> & {group_id:UUID|null}}
       get_my_player_initialization: {Args:Record<never,never>;Returns:Json}
       initialize_my_player: {Args:{p_operation:UUID;p_name?:string|null};Returns:Omit<SetupResult,'group_id'> & {group_id:UUID|null}}
       get_my_frame_summary: {Args:{p_opponent?:UUID|null};Returns:Json}
@@ -143,6 +144,7 @@ export interface Database {
       accept_match_invite: { Args: { p_token: string }; Returns: Json }
       get_my_independent_history: { Args: Record<never, never>; Returns: Json }
       get_join_lobby_overview: { Args: { p_session: UUID }; Returns: Json }
+      get_my_match_overview: { Args: { p_include_latest: boolean }; Returns: Json }
       get_my_play_nights: { Args: Record<never,never>; Returns: Json }
       get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }
       update_match_lobby: { Args: Command<{ p_action: 'venue' | 'breaker' | 'remove' | 'previous_guest' | 'established_opponent' | 'cancel'; p_player?: UUID | null; p_venue?: string | null }>; Returns: { session_id: UUID; revision: number } }

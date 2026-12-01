@@ -48,7 +48,7 @@ function canonical(value: unknown): string {
 }
 export function receiptMatches(intent: Intent, receipt: ReceiptLookup): boolean {
   if (receipt.status !== 'confirmed_committed' || receipt.operation_id !== intent.id || intent.args.p_operation !== intent.id
-    || receipt.actor_id !== intent.userId || (receipt.group_id === null ? intent.kind !== 'scoring' && intent.name !== 'initialize_my_player'
+    || receipt.actor_id !== intent.userId || (receipt.group_id === null ? intent.kind !== 'scoring' && intent.name !== 'initialize_my_player' && !(intent.name === 'remove_match' && intent.args.p_mode === 'abandon')
       : typeof receipt.group_id !== 'string' || !receipt.group_id) || !receipt.committed_at) return false
   try {
     if (canonical(expectedCommand(intent)) !== canonical(receipt.command)) return false
@@ -62,5 +62,6 @@ export function receiptMatches(intent: Intent, receipt: ReceiptLookup): boolean 
     }
     return receipt.saved.kind === 'setup' && !!receipt.saved.entity_id
       && (intent.name !== 'create_group' || receipt.saved.entity_id === receipt.group_id)
+      && (intent.name !== 'remove_match' || receipt.saved.entity_id === intent.args.p_session)
   } catch { return false }
 }

@@ -921,6 +921,7 @@
 
 /* Explicit, compact disclosures shared by live and completed match details. */
 .connected-app .live-page .match-disclosure { margin-top:12px; padding:12px; border:0; border-radius:var(--radius-control); background:var(--walnut); }
+.connected-app .live-page .gameplay-history.match-disclosure { background:var(--surface); }
 .disclosure-heading { width:100%; }
 .connected-app .disclosure-heading h2 { margin:0; width:100%; font-size:14px; color:var(--text); overflow-wrap:anywhere; }
 .connected-app .disclosure-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:44px; margin:0; padding:8px 0; border:0; background:transparent; color:var(--text); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
@@ -1113,7 +1114,7 @@
 .connected-app .completed-match-page :is(.momentum-section,.match-replays) { margin-top:16px; padding:16px; background:var(--walnut); border-radius:var(--radius-card); }
 .completed-match-page .momentum-section > h2 { margin:0 0 12px; font-size:18px; color:var(--text); }
 .connected-app .completed-match-page .match-options { margin-top:16px; background:var(--surface); }
-.connected-app .frame-history-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:80px; margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:var(--radius-card); color:var(--text); background:var(--felt); text-align:left; }
+.connected-app .frame-history-entry { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:80px; margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:var(--radius-card); color:var(--text); background:var(--surface); text-align:left; }
 .frame-history-entry > span:first-child { display:grid; gap:6px; min-width:0; }
 .frame-history-entry strong { font-size:16px; }
 .frame-history-entry small { font-size:12px; color:var(--muted); }
@@ -1844,7 +1845,8 @@
 .match-lobby .connected-match-row small { display:block; }
 .lobby-settings { gap:12px; }
 .lobby-settings label { display:block; font-weight:650; margin-bottom:6px; }
-.lobby-settings select { width:100%; min-width:0; min-height:44px; }
+.connected-app .lobby-settings select { width:100%; min-width:0; min-height:44px; border:0; border-radius:var(--radius-control); background:var(--canvas); color:var(--text); }
+.connected-app .lobby-settings select:focus-visible { outline:2px solid var(--brass); outline-offset:2px; }
 .lobby-venue { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
 .lobby-venue > button { white-space:nowrap; }
 .lobby-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -1869,3 +1871,12 @@
 .connected-app .match-lobby .lobby-invite-action { width:auto; min-width:78px; min-height:44px; padding-inline:12px; }
 
 .lobby-more-opponents summary { min-height:44px; align-content:center; cursor:pointer; }
+
+.connected-app .active-match-banner { display:flex; align-items:center; gap:8px; min-height:44px; padding:8px clamp(16px,4vw,32px); background:var(--felt); color:var(--text); text-decoration:none; font-size:.875rem; }
+.active-match-banner svg { flex-shrink:0; color:var(--brass); }
+.active-match-banner strong { flex-shrink:0; }
+.active-match-banner span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+.active-match-banner svg:last-child { margin-inline-start:auto; }
+.connected-app .active-match-banner:focus-visible { outline:2px solid var(--brass); outline-offset:-2px; }
+
+.match-lifecycle-actions { display:grid; gap:8px; }
