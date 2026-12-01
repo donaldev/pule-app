@@ -71,6 +71,9 @@ export interface SessionState {
   frames: SavedFrame[]
   corrections: { revision: number; reason: string; committed_at: string }[]
 }
+export type NightResult = Pick<SessionState, 'participants' | 'scores'> & {
+  session: Pick<SessionRow, 'id' | 'status' | 'record_kind' | 'occurred_on' | 'venue_name'> & { venue_id?: UUID | null }
+}
 export interface SessionStanding { player_id: UUID; frames_won: number; frames_lost: number | null; frames_played: number | null; rank: number | null }
 export interface SetupResult { removed?: boolean; mode?: string; invitation_id?: UUID; expires_at?: string; matchup?: boolean; player_ids?: UUID[]; created?: boolean; id: UUID; group_id: UUID; name?: string; display_name?: string; role?: string; ownership_state?: string; label?: string; validation_version?: number; breaker_policy?: string }
 export interface Standing { player_id: UUID; display_name: string; nights: number; wins: number; losses: number; draws: number; frames_won: number; frames_lost: number | null; frames_played: number | null; two_player_nights: number; multiplayer_nights: number; unknown_loss_nights: number }
@@ -138,10 +141,14 @@ export interface Database {
       get_match_join_link: { Args: { p_session: UUID }; Returns: string }
       preview_match_invite: { Args: { p_token: string }; Returns: Json }
       accept_match_invite: { Args: { p_token: string }; Returns: Json }
+      allow_established_opponent: { Args: { p_session: UUID }; Returns: boolean }
+      get_my_independent_history: { Args: Record<never, never>; Returns: Json }
+      get_my_playing_permissions: { Args: Record<never, never>; Returns: Json }
+      revoke_playing_permission: { Args: { p_permission: UUID }; Returns: boolean }
       get_join_lobby_overview: { Args: { p_session: UUID }; Returns: Json }
       get_my_play_nights: { Args: Record<never,never>; Returns: Json }
       get_match_lobby_options: { Args: { p_session: UUID }; Returns: Json }
-      update_match_lobby: { Args: Command<{ p_action: 'venue' | 'breaker' | 'remove' | 'previous_guest' | 'cancel'; p_player?: UUID | null; p_venue?: string | null }>; Returns: { session_id: UUID; revision: number } }
+      update_match_lobby: { Args: Command<{ p_action: 'venue' | 'breaker' | 'remove' | 'previous_guest' | 'established_opponent' | 'cancel'; p_player?: UUID | null; p_venue?: string | null }>; Returns: { session_id: UUID; revision: number } }
       create_match_night: { Args: { p_operation: UUID; p_venue: string | null; p_timezone: string }; Returns: { session_id: UUID } }
       add_match_guest: { Args: Command<{ p_name: string; p_email: string }>; Returns: { session_id: UUID; player_id: UUID; revision: number } }
       delegate_match_scoring: { Args: Command<{ p_player: UUID }>; Returns: SessionState }

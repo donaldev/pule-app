@@ -124,6 +124,23 @@ Frontend files: `src/data/remote/replayService.ts`, `database.types.ts`,
 Deployment still requires the reviewed migrations in order, private bucket/seed
 verification and real-stack authorized/unauthorized playback checks.
 
+## Local Pule Vision research archive
+
+The source for the experiments below was archived outside the working
+repository in `../Pule Vision Research Archive/Pule Shots experiments - 2026-11-30`
+(relative to the app checkout). The archive includes 21 source files from
+`scripts/replay/` and `src/dev/shot-review/`. All copies were verified with a
+SHA-256 manifest before their working copies were removed.
+
+The archive preserves shot-indexing and review prototypes, classical ball
+recognition and proposal methods, vacancy and temporal-motion comparisons,
+manual tracking diagnostics, and the frozen classifier prototype. Earlier
+unsuccessful methods remain as comparison baselines. The commands below
+are historical and assume the archived paths have been restored in an
+isolated checkout. Production replay code, its classifier and automated tests
+remain tracked. No footage, generated outputs, datasets or environment files
+were moved.
+
 ## Local shot index proof of concept
 
 With the replay worker's Python dependencies and FFmpeg/FFprobe installed, run:

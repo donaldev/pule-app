@@ -5,9 +5,9 @@ import { createStatsSource } from '../stats/statsSource'
 import { PageHeading } from '../../components/ui/Primitives'
 import { PuleLoading } from '../../components/ui/PuleLoading'
 import { Icon } from '../../components/ui/Icon'
-import type { SessionState } from '../../data/remote/database.types'
+import type { NightResult, SessionState } from '../../data/remote/database.types'
 import { countPublishedReplays } from '../../data/remote/replayService'
-import { getSessionState } from '../../data/remote/scoringService'
+import { getSessionState, listIndependentHistory } from '../../data/remote/scoringService'
 import type { ConnectedGame } from '../connected/useConnectedGame'
 import { MatchContext } from '../connected/MatchContext'
 import { participantKey, playerContextLabel } from '../connected/matchupPresentation'
@@ -89,10 +89,10 @@ function useNightResults(game:ConnectedGame, enabled:boolean) {
   const scoped=Object.values(states).filter(s=>s.session.group_id===game.groupId && game.sessions.some(r=>r.id===s.session.id))
   return {states:scoped,loading:loading || (enabled && scoped.length+failures.length<game.sessions.length),failures,retry:()=>setRetry(x=>x+1)}
 }
-function NightCard({state,game,replayCount}:{state:SessionState;game:ConnectedGame;replayCount?:number}){
+function NightCard({state,game,replayCount}:{state:NightResult;game:ConnectedGame;replayCount?:number}){
   const active=state.session.status==='active'
   const pair=state.participants.length===2
-  const venue = game.options?.venues.find(v => v.id === state.session.venue_id)?.display_name
+  const venue = state.session.venue_name ?? game.options?.venues.find(v => v.id === state.session.venue_id)?.display_name
   return <a className={`night-result-card ${pair?'pair-result':''} ${nightOutcome(state)==='Draw'?'draw-result':''}`} href={`#/session/${state.session.id}`} aria-label={`Open match: ${state.participants.map(p=>`${p.display_name} ${state.scores[p.player_id] ?? 'score not recorded'}`).join(' and ')}, ${nightOutcome(state)}, ${displayDate(state.session.occurred_on)}`}>
     <div className="night-result-title"><span className={active?'result-badge active-night':'result-badge'}>{active?'In progress':nightOutcome(state)}</span></div>
     <div className="night-scorelines">{state.participants.map(p=><div key={p.player_id} className={state.session.status==='finalized' && Object.values(state.scores).filter(s=>s===state.scores[p.player_id]).length===1 && state.scores[p.player_id]===Math.max(...Object.values(state.scores).filter((s):s is number=>s!==null)) ? 'result-winner' : ''}><strong>{p.display_name}</strong><span>{state.scores[p.player_id] ?? '—'}</span></div>)}</div>
@@ -101,6 +101,31 @@ function NightCard({state,game,replayCount}:{state:SessionState;game:ConnectedGa
   </a>
 
 }
+function IndependentHistory({ game }: { game: ConnectedGame }) {
+  const [nights, setNights] = useState<NightResult[] | null>(null)
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const userId = game.userId
+  useEffect(() => {
+    let live = true
+    listIndependentHistory(userId).then(results => { if (live) setNights(results) })
+      .catch(() => { if (live) setError(true) })
+    return () => { live = false }
+  }, [userId, retry])
+  if (error) return <p role="alert">Play Together history couldn’t be loaded. <button className="text-button" onClick={() => {
+    setError(false)
+    setRetry(value => value + 1)
+  }}>Try again</button></p>
+  if (!nights) return <p role="status">Loading Play Together matches…</p>
+  if (!nights.length) return game.groups.length ? null : <section className="personal-connection">
+    <h2>No completed nights</h2><p>Completed nights will appear here.</p><a className="button" href="#/play">Start a night</a>
+  </section>
+  return <section className="result-list" aria-label="Play Together history">
+    <h2>Play Together</h2>
+    {nights.map(night => <NightCard key={night.session.id} state={night} game={game} />)}
+  </section>
+}
+
 export function HistoryView({game,groupView=true}:{game:ConnectedGame;groupView?:boolean}){
   const setGroupView=(show:boolean)=>{window.location.hash=show?'/matches/group':'/matches/personal'}
   const ownPlayer=game.matchupCatalog?.player_id
@@ -123,8 +148,9 @@ export function HistoryView({game,groupView=true}:{game:ConnectedGame;groupView?
   const countFor = (id: string) => replayCounts?.scope === replayScope ? replayCounts.counts[id] : undefined
   return <div className="results-page history-page"><PageHeading label="" title="Match history" />
     <div className="results-tabs" role="group" aria-label="History view"><button aria-pressed={!groupView} onClick={()=>setGroupView(false)}>My history</button><button aria-pressed={groupView} onClick={()=>setGroupView(true)}>Match history</button></div>
+    {!groupView && ownPlayer && <IndependentHistory game={game} />}
     {!groupView && !ownPlayer ? <section className="results-empty"><h2>Personal history</h2><p>Claim your existing games to see them here.</p>{game.groups.length>0&&<button className="button button-secondary" onClick={()=>setGroupView(true)}>View match results</button>}</section>
-    : game.loading ? <p role="status">Loading results…</p> : !game.groups.length ? <section className="personal-connection"><h2>No matches yet</h2><p>Head to Play to choose players and start recording matches.</p><a className="button" href="#/play">Go to Play</a></section> : <>
+    : game.loading ? <p role="status">Loading results…</p> : !game.groups.length ? (groupView ? <section className="personal-connection"><h2>No matches yet</h2><p>Head to Play to choose players and start recording matches.</p><a className="button" href="#/play">Go to Play</a></section> : null) : <>
       <MatchContext game={game} />
       {matchups.length>1&&<label className="matchup-filter">Players<select aria-label="Players" value={selectedKey} onChange={e=>setSelectedMatchup(e.target.value)}><option value="">All available nights</option>{matchups.map(([key,players],index)=><option key={key} value={key!}>{playerContextLabel(players)} · {index+1}</option>)}</select></label>}
       {(game.listsLoading||result.loading)&&<p role="status">Loading match results…</p>}

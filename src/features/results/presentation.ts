@@ -1,4 +1,4 @@
-import type { SessionState, Standing } from '../../data/remote/database.types'
+import type { NightResult, SessionState, Standing } from '../../data/remote/database.types'
 export function displayDate(value: string | null) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'Date not recorded'
   const [y,m,d]=value.split('-').map(Number)
@@ -13,7 +13,7 @@ export function rankPlayers(rows: Standing[]) {
   const sorted=[...rows].sort((a,b)=>metric(a,b)||a.display_name.localeCompare(b.display_name)||a.player_id.localeCompare(b.player_id))
   return sorted.map((p,i)=>({...p,rank:i>0 && metric(p,sorted[i-1])===0 ? sorted.findIndex(q=>metric(q,p)===0)+1:i+1}))
 }
-export function nightOutcome(state:SessionState) {
+export function nightOutcome(state:NightResult) {
   if(state.session.status!=='finalized')return state.session.status==='active'?'In progress':'Not completed'
   if(state.participants.length<2)return 'Result not recorded'
   const scores=state.participants.map(p=>state.scores[p.player_id])

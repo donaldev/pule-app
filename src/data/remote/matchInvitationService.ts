@@ -11,7 +11,7 @@ export type InvitationPreview =
 export interface JoinLobbyOverview {
   revision: number
   status: 'draft' | 'active' | 'finalized' | 'abandoned'
-  opponents: { id: string; name: string }[]
+  opponents: { id: string; name: string; can_add: boolean }[]
 }
 
 async function request<Name extends keyof Functions>(userId: string | undefined, name: Name, args: Functions[Name]['Args']) {

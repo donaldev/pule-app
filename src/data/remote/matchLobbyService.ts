@@ -13,6 +13,7 @@ export interface PlayNight {
 export interface MatchLobby {
   match: SessionState
   can_manage: boolean
+  can_allow_readd: boolean
   players: { id: string; organizer: boolean; registered: boolean }[]
   venues: string[]
   previous_guests: { id: string; name: string; played: boolean }[]
@@ -55,4 +56,22 @@ export function saveLobbyChange(userId: string, args: Functions['update_match_lo
 
 export function addLobbyGuest(userId: string, args: Functions['add_match_guest']['Args']) {
   return request(userId, 'add_match_guest', args)
+}
+
+export async function allowEstablishedOpponent(userId: string, matchId: string) {
+  if (await request(userId, 'allow_established_opponent', { p_session: matchId }) !== true) {
+    throw new Error('Playing permission could not be saved.')
+  }
+}
+
+export async function listPlayingPermissions(userId: string) {
+  const data = await request(userId, 'get_my_playing_permissions', {})
+  if (!Array.isArray(data)) throw new Error('Playing permissions could not be loaded.')
+  return data as unknown as { id: string; organiser: string | null }[]
+}
+
+export async function revokePlayingPermission(userId: string, id: string) {
+  if (await request(userId, 'revoke_playing_permission', { p_permission: id }) !== true) {
+    throw new Error('Playing permission could not be removed.')
+  }
 }

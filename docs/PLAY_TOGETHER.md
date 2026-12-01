@@ -31,7 +31,7 @@ Repository references: [onboarding](../supabase/migrations/202611080001_automati
 - **Account and sporting player.** Auth establishes who is signed in. A verified account link establishes which durable player UUID represents them. Guest players have the same sporting IDs and can appear in multiple nights before claiming. Preserve the current unique account/player links and verified-email checks. Decouple provisioning a player's identity from creating a community. Preserve existing origin and verification evidence as provenance.
 - **Match night.** One stable match ID from draft lobby through completion. Store an organiser account, match state and revision, venue (or the approved venue snapshot), applicable rule version and first breaker. Group or league association is optional context. It does not confer access to a private new night. Rules and venue references for independent play need a scope that does not require membership. Preserve historical venue names, timezones and rule provenance. Keep league and venue-hosted competition behaviour out of this milestone.
 - **Roster and roles.** One participant row per match/player UUID, with order and participation status before start. The organiser manages the lobby and normally scores, with explicit match-scoped scorer and amendment permissions. A participant gets read access via their own verified identity and roster row. A separate organiser relationship allows future non-playing organisers without making them appear in sporting stats. No permanent friendship, scorer role or account linkage arises from playing together.
-- **Previous opponents.** Derive a deduplicated list of player UUIDs from the caller's authorised co-participation history. This is a shortcut to invite again. It grants neither placement of a registered player without consent nor access to their email, other groups or matches.
+- **Previous opponents.** Derive a deduplicated list of player UUIDs from the caller's authorised co-participation history. This is a shortcut to add a player who has granted permission or to share the join link. Shared history grants no permission by itself and exposes no email, other groups or matches.
 - **Guest claims.** Reuse private claim evidence, verified recipient identity, authorised sponsorship and transactional uniqueness. Claim the existing UUID so all eligible history follows it. Deduplicate by trusted evidence, never display names. If an account is already linked or evidence conflicts, retain both identities and use a reviewed resolution with an audit trail. Keep guest claiming distinct from joining tonight's lobby. Existing verified-email guest handling is a viable first release baseline.
 
 Use a central match-read predicate in RLS, snapshot and history RPCs, stats, replay metadata, shots and signed-URL issuance. Keep uploader controls, source objects, shot editing and scoring mutations behind separate checks. Apply existing membership, import, scoring and replay permissions to legacy records. My Replays can retain its uploader-management semantics while participant replay discovery comes through authorised match history. Existing reads to assess include [session visibility and composite keys](../supabase/migrations/202611030001_foundation.sql), [scoring commands](../supabase/migrations/202611030003_rotating_players.sql) and [personal summaries](../supabase/migrations/202611050004_personal_performance.sql).
@@ -234,3 +234,29 @@ sharing and email, actual sign-in or registration and returning to the
 correct lobby, and blocking a removed player on a second device. Full live
 synchronisation, independent guest claims and independent recording uploads
 remain outside this change.
+
+### Direct Add for established opponents
+
+A verified participant can allow the organiser in a shared draft to add them
+to future match nights. The permission applies to that organiser and sporting
+identity and can be removed in Account under **Playing permissions**. It does
+not grant scorer rights, group membership or access to other matches. Legacy
+group roles and identity claims retain their original scope. They are not
+converted into independent playing permissions.
+
+Recent opponents with an active grant show **Add**. The existing lobby
+transaction validates the grant, adds one roster entry and preserves start
+locking and retry behaviour. Other opponents can join by the reusable link.
+The organiser can remove directly added players while the draft is open.
+A revoked grant blocks future additions. Already saved rosters and sporting
+results remain intact.
+
+Completed independent nights appear in each registered participant’s
+**My history** and use the existing personal statistics calculations. A
+directly added player does not need to open the lobby or use a second phone
+for the result to count.
+
+[202611300006_established_opponent_permissions.sql](../supabase/migrations/202611300006_established_opponent_permissions.sql)
+adds the scoped grant and a bounded read of independent results. Physical
+checks remain for granting once, adding from another phone on a later night,
+viewing that night in My history, and revoking in Account.

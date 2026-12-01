@@ -1,5 +1,5 @@
 import { actorAuthorization, getSupabase } from './supabase'
-import type { Database, SessionState } from './database.types'
+import type { Database, NightResult, SessionState } from './database.types'
 
 type Functions = Database['app']['Functions']
 type Mutation = 'start_session' | 'start_match_night' | 'start_frame' | 'complete_frame' | 'correct_frame' | 'finalize_session' | 'set_frame_paused'
@@ -62,6 +62,14 @@ export async function getSetupOptions(groupId: string) {
 /** Pair order defines frame side 1/2 and therefore the p1/p2 foul fields. */
 export function startSelectedFrame(args: Functions['start_frame']['Args']) {
   return saveScoringCommand('start_frame', args)
+}
+
+export async function listIndependentHistory(userId: string) {
+  const authorization = await actorAuthorization(userId)
+  const { data, error } = await getSupabase().rpc('get_my_independent_history', {})
+    .setHeader('Authorization', authorization).retry(false).abortSignal(AbortSignal.timeout(20_000))
+  if (error || !Array.isArray(data)) throw new Error('Play Together history couldn’t be loaded.')
+  return data as unknown as NightResult[]
 }
 
 export async function listSessions(groupId: string) {

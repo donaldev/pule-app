@@ -3,7 +3,7 @@ import { Icon } from '../../components/ui/Icon'
 import { Modal, PageHeading } from '../../components/ui/Primitives'
 import { PuleLoading } from '../../components/ui/PuleLoading'
 import { matchLobbyPath } from '../../app/matchNavigation'
-import { addLobbyGuest, getMatchLobby, listPlayNights, openMatchLobby, saveLobbyChange, type MatchLobby, type PlayNight } from '../../data/remote/matchLobbyService'
+import { addLobbyGuest, allowEstablishedOpponent, getMatchLobby, listPlayNights, openMatchLobby, saveLobbyChange, type MatchLobby, type PlayNight } from '../../data/remote/matchLobbyService'
 import { MatchJoinSharing, useJoinLobbyOverview } from './MatchInvitations'
 import type { ConnectedGame } from './useConnectedGame'
 
@@ -11,6 +11,7 @@ function lobbyError(error: unknown) {
   const message = error instanceof Error ? error.message : ''
   if (message.includes('session_revision_conflict') || message.includes('draft_breaker_changed')) return 'This match changed elsewhere. Check the latest setup and try again.'
   if (message.includes('guest_email_unavailable')) return 'This email can’t be used for a new guest. If they’re one of your saved guests, choose them from the list.'
+  if (message.includes('playing_permission_unavailable')) return 'This player hasn’t allowed direct adds. Share the join link instead.'
   if (message.includes('guest_unavailable')) return 'This guest is no longer available to add.'
   if (message.includes('verified_email')) return 'Confirm your account email before setting up a match.'
   if (message.includes('session_access_denied')) return 'This match night is unavailable or has been discarded.'
@@ -86,6 +87,7 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const [savedMessage, setSavedMessage] = useState('')
   const [adding, setAdding] = useState(false)
   const [selectedOpponent, setSelectedOpponent] = useState<string | null>(null)
+  const [savingPermission, setSavingPermission] = useState(false)
   const [addingGuest, setAddingGuest] = useState(false)
   const [addingVenue, setAddingVenue] = useState(false)
   const [canceling, setCanceling] = useState(false)
@@ -185,6 +187,29 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const opponents = (overview?.opponents ?? [])
     .filter(opponent => !participants.some(player => player.player_id === opponent.id))
   const guests = lobby.previous_guests.filter(guest => !participants.some(player => player.player_id === guest.id))
+  const organiser = participants.find(player => lobby.players.some(identity => identity.id === player.player_id && identity.organizer))
+  async function allowReadd() {
+    setSavingPermission(true)
+    setError('')
+    try {
+      await allowEstablishedOpponent(game.userId, id)
+      await fetchLobby()
+      setSavedMessage('Playing permission saved.')
+    } catch (failure) { setError(lobbyError(failure)) }
+    finally { setSavingPermission(false) }
+  }
+  function selectOpponent(opponent: (typeof opponents)[number]) {
+    if (opponent.can_add) {
+      void change({ p_action: 'established_opponent', p_player: opponent.id }, adding ? () => {
+        setAdding(false)
+        void load()
+      } : undefined)
+      return
+    }
+    setSelectedOpponent(opponent.id)
+    setAddingGuest(false)
+    setAdding(true)
+  }
   const ready = participants.length >= 2 && !!session.venue_name && !!session.initial_breaker_id
   return <section className="narrow-page match-lobby">
     <PageHeading label="Play" title="New match night" />
@@ -202,6 +227,10 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
         </li>
       })}</ul>
       {lobby.can_manage && <button className="button button-secondary" disabled={locked} onClick={() => { setSelectedOpponent(null); setAddingGuest(false); setAdding(true) }}><Icon name="plus" size={18} /> Add player</button>}
+      {lobby.can_allow_readd && <button className="button button-secondary" disabled={savingPermission}
+        onClick={() => void allowReadd()}>
+        {savingPermission ? 'Saving…' : `Let ${organiser?.display_name ?? 'the organiser'} add me to future matches`}
+      </button>}
       {participants.length < 2 && <p className="annotation">{lobby.can_manage ? 'Share your join link or add a guest to get started.' : 'Waiting for the organiser to add a player.'}</p>}
     </section>
 
@@ -210,8 +239,8 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
       <ul className="lobby-roster">{opponents.slice(0, 3).map(opponent => <li key={opponent.id}>
         <span className="lobby-initials" aria-hidden="true">{initials(opponent.name)}</span>
         <strong className="lobby-player">{opponent.name}</strong>
-        <button className="button button-secondary lobby-invite-action" disabled={locked} aria-label={`Share with ${opponent.name}`}
-          onClick={() => { setSelectedOpponent(opponent.id); setAddingGuest(false); setAdding(true) }}>Share</button>
+        <button className="button button-secondary lobby-invite-action" disabled={locked} aria-label={opponent.can_add ? `Add ${opponent.name}` : `Share with ${opponent.name}`}
+          onClick={() => selectOpponent(opponent)}>{opponent.can_add ? 'Add' : 'Share'}</button>
       </li>)}</ul>
     </section>}
 
@@ -257,7 +286,8 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
           <ul className="lobby-roster">{opponents.slice(3).map(opponent => <li key={opponent.id}>
             <strong className="lobby-player">{opponent.name}</strong>
             <button className="button button-secondary lobby-invite-action" disabled={locked}
-              aria-label={`Share with ${opponent.name}`} onClick={() => setSelectedOpponent(opponent.id)}>Share</button>
+              aria-label={opponent.can_add ? `Add ${opponent.name}` : `Share with ${opponent.name}`}
+              onClick={() => selectOpponent(opponent)}>{opponent.can_add ? 'Add' : 'Share'}</button>
           </li>)}</ul>
         </details>}
         <button className="button button-secondary" aria-expanded={addingGuest} disabled={locked}
