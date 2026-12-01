@@ -59,6 +59,7 @@ export function addLobbyGuest(userId: string, args: Functions['add_match_guest']
 
 export interface MatchOverview {
   active: { id: string; venue: string | null } | null
+  lobby?: { id: string; venue: string | null } | null
   latest: NightResult | null
 }
 
@@ -66,6 +67,7 @@ export async function getMatchOverview(userId: string, includeLatest: boolean): 
   const data = await request(userId, 'get_my_match_overview', { p_include_latest: includeLatest })
   const overview = data as unknown as MatchOverview | null
   if (!overview || (overview.active !== null && typeof overview.active?.id !== 'string')
+    || (overview.lobby != null && typeof overview.lobby.id !== 'string')
     || (overview.latest !== null && (overview.latest?.session.status !== 'finalized' || !Array.isArray(overview.latest.participants)))) {
     throw new Error('Match summary could not be loaded.')
   }

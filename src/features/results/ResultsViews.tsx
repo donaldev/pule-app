@@ -16,7 +16,7 @@ import { participantKey, playerContextLabel } from '../connected/matchupPresenta
 import { displayDate, frameRate, nightOutcome, rankPlayers } from './presentation'
 
 export function PersonalHome({ name, game }: { name: string; game: ConnectedGame }) {
-  const { activeMatch: active, latestMatch: latest, overviewLoading: loading, overviewFailed: failed, userId } = game
+  const { returnToMatch, latestMatch: latest, overviewLoading: loading, overviewFailed: failed, userId } = game
   const latestId = latest?.session.id
   const [personal, setPersonal] = useState<{ userId: string; latestId: string; stats: PersonalStats } | null>(null)
   useEffect(() => {
@@ -33,12 +33,12 @@ export function PersonalHome({ name, game }: { name: string; game: ConnectedGame
 
   return <div className="personal-home">
     <PageHeading label={name || game.matchupCatalog?.player_name || ''} title="Home" />
-    {loading ? <PuleLoading label="Checking for an active match" /> : failed ?
+    {loading ? <PuleLoading label="Checking for an ongoing match" /> : failed ?
       <p role="alert">Couldn’t load your matches. <button className="text-button" onClick={game.refreshOverview}>Try again</button></p> :
-      <a className="button home-play" href={active ? `#/session/${active.id}` : '#/play'}>
-        <Icon name="play" />{active ? 'Resume match night' : 'Start match night'}<Icon name="arrow" />
+      <a className="button home-play" href={returnToMatch ? `#${returnToMatch.path}` : '#/play'}>
+        <Icon name="play" />{returnToMatch?.label ?? 'Start match night'}<Icon name="arrow" />
       </a>}
-    {active?.venue && <p className="home-active-context">{active.venue}</p>}
+    {returnToMatch?.venue && <p className="home-active-context">{returnToMatch.venue}</p>}
     <nav className="home-collections" aria-label="Your collections">
       <a href="#/account/shots"><Icon name="target" />My Shots<Icon name="arrow" size={16} /></a>
       <a href="#/account/replays"><Icon name="video" />My Replays<Icon name="arrow" size={16} /></a>
@@ -48,8 +48,8 @@ export function PersonalHome({ name, game }: { name: string; game: ConnectedGame
       <NightCard state={latest} game={game} />
     </section>}
     {!latest && !loading && !failed && <section className="home-first-match">
-      <h2>{active ? 'Match night in progress' : 'Your first match night'}</h2>
-      <p>{active ? 'Your scoreboard will appear here when the night finishes.' : 'Pick your players and venue to get started. Your latest result will appear here.'}</p>
+      <h2>{returnToMatch ? 'Match night in progress' : 'Your first match night'}</h2>
+      <p>{returnToMatch ? 'Your scoreboard will appear here when the night finishes.' : 'Pick your players and venue to get started. Your latest result will appear here.'}</p>
     </section>}
     {highlight && <a className="home-highlight" href="#/stats/personal">
       <Icon name="trophy" />

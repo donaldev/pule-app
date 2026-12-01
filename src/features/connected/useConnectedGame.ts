@@ -1,3 +1,4 @@
+import { matchLobbyPath } from '../../app/matchNavigation'
 import { getMatchOverview, type MatchOverview } from '../../data/remote/matchLobbyService'
 import { getRemovedMatch, lookupOperationReceipt, reconcileReceipt } from '../../data/remote/receiptService'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -52,6 +53,7 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
   const [checkingSaved, setCheckingSaved] = useState(false)
   const [generation, setGeneration] = useState(0)
   const [overviewRefresh, setOverviewRefresh] = useState(0)
+  const refreshOverview = useCallback(() => setOverviewRefresh(value => value + 1), [])
   const [overview, setOverview] = useState<{ key: string; data: MatchOverview | null } | null>(null)
   const overviewKey = JSON.stringify([userId, route, generation])
   useEffect(() => {
@@ -253,14 +255,20 @@ export function useConnectedGame(userId: string, sessionId: string, route: strin
   }
   const independentSession = state?.session.id === sessionId && state?.session.group_id === null
   const role = memberships?.find(x => x.group_id === groupId)?.role
+  const currentOverview = overview?.key === overviewKey ? overview.data : null
+  const activeMatch = currentOverview?.active ?? null
+  const matchLobby = currentOverview?.lobby ?? null
+  const returnToMatch = activeMatch
+    ? { ...activeMatch, path: `/session/${activeMatch.id}`, label: 'Resume match night' }
+    : matchLobby && { ...matchLobby, path: matchLobbyPath(matchLobby.id), label: 'Return to match lobby' }
   return {
     userId, groups, groupId, playerContexts, matchupCatalog, resolvedPlayers, resolvedGroupId, memberships, role, options: optionsGroup === groupId ? options : null,
     sessions: optionsGroup === groupId ? sessions : [], standings: standingsGroup === groupId ? standings : [],
-    activeMatch: overview?.key === overviewKey ? overview.data?.active ?? null : null,
+    returnToMatch,
     latestMatch: overview?.key === overviewKey ? overview.data?.latest ?? null : null,
     overviewLoading: overview?.key !== overviewKey,
     overviewFailed: overview?.key === overviewKey && overview.data === null,
-    refreshOverview: () => setOverviewRefresh(value => value + 1),
+    refreshOverview,
     state, loading, sessionLoading, destinationLoading: !!groupId && destinationGroup !== groupId, listsLoading: listsLoading || (!!groupId && loadedGroup !== groupId),
     ready, busy, intent, error, notice, lookupNotice, checkingSaved, checkSaved, scoring, setup, refresh, recoveryProblem, retryRecovery, dismissNotifications, checkRemovedMatch, actionError,
     inputBlocked: busy || sessionLoading || (!independentSession && (listsLoading || (!!groupId && loadedGroup !== groupId))),

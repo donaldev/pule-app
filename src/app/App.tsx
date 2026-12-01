@@ -130,10 +130,10 @@ function ConnectedApp({ session }: { session: Session }) {
     <aside className="sidebar"><a className="wordmark" href="#/home">pule<span>●</span></a><nav aria-label="Main navigation">{nav}</nav></aside>
     <div className="workspace"><header className="topbar"><a className="wordmark mobile-logo" href="#/home">pule<span>●</span></a><a className="text-button header-account" href="#/account">Account</a></header>
 
-      {game.activeMatch && game.activeMatch.id !== sessionId && !['/home','/play','/setup'].includes(route) &&
-        <a className="active-match-banner" href={`#/session/${game.activeMatch.id}`}>
-          <Icon name="play" size={18} /><strong>Resume match night</strong>
-          {game.activeMatch.venue && <span>{game.activeMatch.venue}</span>}
+      {game.returnToMatch && game.returnToMatch.path !== route && !['/home','/play','/setup'].includes(route) &&
+        <a className="active-match-banner" href={`#${game.returnToMatch.path}`}>
+          <Icon name="play" size={18} /><strong>{game.returnToMatch.label}</strong>
+          {game.returnToMatch.venue && <span>{game.returnToMatch.venue}</span>}
           <Icon name="arrow" size={18} />
         </a>}
       {!online && !game.intent && <div className="notice notice-warning" role="status">You’re offline. Connect to the internet to save scores.</div>}

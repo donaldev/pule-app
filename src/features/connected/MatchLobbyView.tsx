@@ -46,10 +46,10 @@ export function PlayNights({ game }: { game: ConnectedGame }) {
   const operation = useRef<{ id: string; request?: Promise<string> } | null>(null)
   const canOpen = game.ready && !game.busy && !game.intent && !game.overviewLoading && !game.overviewFailed
   const userId = game.userId
-  const activeId = game.activeMatch?.id
+  const returnPath = game.returnToMatch?.path
   useEffect(() => {
-    if (activeId) {
-      window.location.replace(`#/session/${activeId}`)
+    if (returnPath) {
+      window.location.replace(`#${returnPath}`)
       return
     }
     if (!canOpen) return
@@ -63,12 +63,12 @@ export function PlayNights({ game }: { game: ConnectedGame }) {
       if (live) setError(lobbyError(failure))
     })
     return () => { live = false }
-  }, [activeId, canOpen, retry, userId])
+  }, [returnPath, canOpen, retry, userId])
   return <section className="narrow-page match-lobby">
     <PageHeading label="Play" title="New match night" />
     {game.intent || game.recoveryProblem
       ? <p className="annotation">An action still needs checking. <a href="#/account">Open save recovery</a></p>
-      : game.overviewFailed ? <p role="alert">Couldn’t check for an active match. <button className="text-button" onClick={game.refreshOverview}>Try again</button></p>
+      : game.overviewFailed ? <p role="alert">Couldn’t check for an ongoing match. <button className="text-button" onClick={game.refreshOverview}>Try again</button></p>
       : error ? <p role="alert">{error} <button className="text-button" onClick={() => {
         if (operation.current) operation.current.request = undefined
         setError('')
@@ -98,13 +98,14 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
   const [guestName, setGuestName] = useState('')
   const [guestEmail, setGuestEmail] = useState('')
   const [venueName, setVenueName] = useState('')
-  const fetchLobby = useCallback(async () => {
+  const fetchLobby = useCallback(async (isCurrent: () => boolean = () => true) => {
     const data = await getMatchLobby(game.userId, id)
+    if (!isCurrent()) return
     if (data.match.session.status !== 'draft') {
       if (window.location.hash === `#${matchLobbyPath(id)}`) window.location.replace(`#/session/${id}`)
       return
     }
-    setLobby(data)
+    setLobby(previous => previous && previous.match.session.revision > data.match.session.revision ? previous : data)
   }, [id, game.userId])
   const load = useCallback(async () => {
     setLoading(true)
@@ -113,16 +114,54 @@ export function MatchLobbyView({ game, id }: { game: ConnectedGame; id: string }
     catch (failure) { setError(lobbyError(failure)) }
     finally { setLoading(false) }
   }, [fetchLobby])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    let live = true
+    queueMicrotask(() => {
+      if (!live) return
+      void fetchLobby(() => live)
+        .catch(failure => { if (live) setError(lobbyError(failure)) })
+        .finally(() => { if (live) setLoading(false) })
+    })
+    return () => { live = false }
+  }, [fetchLobby])
+
+  const watchingLobby = lobby?.can_manage === false
+  const refreshOverview = game.refreshOverview
+  useEffect(() => {
+    if (!watchingLobby) return
+    let live = true
+    let checking = false
+    async function checkLobby() {
+      if (checking || document.hidden) return
+      checking = true
+      try { await fetchLobby(() => live) }
+      catch (failure) {
+        if (live && failure instanceof Error && failure.message.includes('session_access_denied')) {
+          setLobby(null)
+          setError(lobbyError(failure))
+          refreshOverview()
+        }
+      } finally { checking = false }
+    }
+    const timer = window.setInterval(checkLobby, 3000)
+    window.addEventListener('focus', checkLobby)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', checkLobby)
+    }
+  }, [fetchLobby, refreshOverview, watchingLobby])
 
   const match = lobby?.match
   const overview = useJoinLobbyOverview(game.userId, id, lobby?.can_manage === true)
   useEffect(() => {
     const status = overview
-    if (pending || !match || !status) return
-    if (status.revision > match.session.revision || status.status !== 'draft') {
-      void fetchLobby().catch(failure => setError(lobbyError(failure)))
-    }
+    if (pending || !match || !status || (status.revision <= match.session.revision && status.status === 'draft')) return
+    let live = true
+    queueMicrotask(() => {
+      if (live) void fetchLobby(() => live).catch(failure => { if (live) setError(lobbyError(failure)) })
+    })
+    return () => { live = false }
   }, [fetchLobby, overview, match, pending])
 
   const locked = !lobby?.can_manage || pending || loading || game.busy || !game.ready || !!game.intent
